@@ -1,0 +1,48 @@
+{
+  "project": "Crypto Radar",
+  "version": "1.0",
+  "platform": "ChatGPT",
+  "execution_mode": "manual_on_demand",
+  "scheduled_interval_minutes": 15,
+  "scheduled_execution_enabled": false,
+  "market": {
+    "exchange": "Bybit",
+    "category": "linear",
+    "quote_coin": "USDT",
+    "instrument_type": "perpetual",
+    "market_cap_usd_min": 30000000,
+    "market_cap_usd_max": 1000000000,
+    "turnover_24h_usd_min": 1000000,
+    "min_history_days": 7,
+    "exclude_prelaunch": true,
+    "exclude_st_tagged": true
+  },
+  "scan": {
+    "timeframes": [
+      "15m",
+      "1h",
+      "4h"
+    ],
+    "volume_anomaly_multiple": 3.0,
+    "max_spread_percent": 0.25,
+    "signals": [
+      "LONG",
+      "SHORT"
+    ],
+    "strong_signal_score": 70,
+    "watchlist_score": 55,
+    "cooldown_minutes": 60
+  },
+  "risk": {
+    "auto_trading": false,
+    "api_trade_keys_required": false,
+    "signal_requires_invalidation_level": true,
+    "signal_requires_stop_logic": true,
+    "never_chase_extended_impulse": true
+  },
+  "data_sources": {
+    "market_data": "Bybit public market API",
+    "market_cap": "CoinGecko public API or equivalent",
+    "history": "No persistent history in ChatGPT-only mode; compare only when historical candles are available"
+  }
+}
