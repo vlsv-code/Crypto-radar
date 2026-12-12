@@ -84,6 +84,8 @@ jobs:
 
       - name: Apply Crypto Radar 2.0 risk model and UI
         run: python3 .github/patches/radar-2.0-implementation.py
+      - name: Add interactive candlestick chart controls
+        run: python3 .github/patches/radar-2.0-chart.py
       - name: Isolate app package
         run: |
           python3 - <<'PY'
