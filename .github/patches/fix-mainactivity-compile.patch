@@ -1,0 +1,33 @@
+--- a/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/MainActivity.kt
++++ b/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/MainActivity.kt
+@@ -165,17 +165,17 @@
+         val scan = actionButton("ЗАПУСТИТЬ СКАНИРОВАНИЕ", cyan, bg) { startScan() }
+         content.addView(scan, fullWidth())
+         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+-        controls.addView(smallButton("Пауза мониторинга", panel2, white) {
++        controls.addView(smallButton("Пауза мониторинга", panel2, white, {
+             WorkManager.getInstance(this@MainActivity).cancelUniqueWork("crypto_radar_15m")
+             getPreferences(MODE_PRIVATE).edit().putBoolean("monitoring_enabled", false).apply()
+             monitorBadge.text = "Ⅱ  ПАУЗА"; monitorBadge.setTextColor(Color.rgb(255, 190, 90)); monitorBadge.background = shape(Color.rgb(66, 48, 27), 30)
+             status.text = "Фоновый мониторинг остановлен. Ручное сканирование доступно."
+-        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6) })
+-        controls.addView(smallButton("Включить 15 мин", panel2, white) {
++        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6) }))
++        controls.addView(smallButton("Включить 15 мин", panel2, white, {
+             getPreferences(MODE_PRIVATE).edit().putBoolean("monitoring_enabled", true).apply(); schedulePeriodic()
+             monitorBadge.text = "●  МОНИТОРИНГ"; monitorBadge.setTextColor(green); monitorBadge.background = shape(Color.rgb(17, 55, 51), 30)
+             status.text = "Мониторинг включён. Android может сдвигать время запуска."
+-        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(6) })
++        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(6) }))
+         content.addView(controls)
+         content.addView(space(25))
+ 
+@@ -348,7 +348,7 @@
+         val adaptText = if (adaptive.sampleCount > 0) "ИСТОРИЯ ${adaptive.sampleCount} · ${adaptive.horizonMin}м · ${adaptive.winRatePct?.let { fmt(it, 0) + "% win" } ?: ""}" else "АДАПТАЦИЯ: НЕДОСТАТОЧНО ИСТОРИИ"
+         box.addView(label(adaptText, 9f, if (adaptive.sampleCount > 0) cyan else muted, true).apply { setPadding(0, dp(7), 0, 0) })
+         val scoreTrack = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; background = shape(Color.rgb(42, 56, 76), 8); layoutParams = LinearLayout.LayoutParams(-1, dp(5)).apply { topMargin = dp(8) } }
+-        scoreTrack.addView(View(this).apply { background = shape(if (adaptive.score >= 70) green else if (adaptive.score >= 55) cyan else red) }, LinearLayout.LayoutParams(0, dp(5), adaptive.score.coerceIn(1, 100).toFloat()))
++        scoreTrack.addView(View(this).apply { background = shape(if (adaptive.score >= 70) green else if (adaptive.score >= 55) cyan else red, 8) }, LinearLayout.LayoutParams(0, dp(5), adaptive.score.coerceIn(1, 100).toFloat()))
+         box.addView(scoreTrack)
+         val oiText = signal.oiChangePct?.let { "OI ${signed(it)}%" } ?: "OI нет данных"
+         box.addView(label("$oiText   ·   ${formatDate(signal.createdMs)}", 10f, muted, false).apply { setPadding(0, dp(7), 0, 0) })
