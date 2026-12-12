@@ -6,6 +6,7 @@ on:
     paths:
       - 'CryptoRadar_Android_1.9.0_Source.zip'
       - '.github/workflows/build-apk.yml'
+      - '.github/patches/**'
 
 jobs:
   build:
@@ -16,6 +17,9 @@ jobs:
 
       - name: Extract project
         run: unzip CryptoRadar_Android_1.9.0_Source.zip
+
+      - name: Apply Kotlin compile fixes
+        run: patch -p1 < .github/patches/fix-mainactivity-compile.patch
 
       - uses: actions/setup-java@v4
         with:
