@@ -1,0 +1,217 @@
+--- a/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/RadarDb.kt
++++ b/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/RadarDb.kt
+@@ -527,6 +527,152 @@
+         if (it.moveToFirst()) "\${java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.getLong(0)))} · \${it.getString(1)}\n\${it.getString(2)}" else "Сканирований пока не было"
+     }
+ 
++    /**
++     * Transactional merge of a Crypto Radar CSV ZIP backup.
++     * Legacy signal_log.csv files omit IDs; the related CSVs retain them.
++     */
++    fun importCsvZip(context: Context, uri: android.net.Uri): Map<String, Int> {
++        fun parseCsv(text: String): List<List<String>> {
++            val rows = mutableListOf<List<String>>()
++            var row = mutableListOf<String>()
++            val field = StringBuilder()
++            var quoted = false
++            var i = 0
++            while (i < text.length) {
++                val ch = text[i]
++                when {
++                    quoted && ch == '"' && i + 1 < text.length && text[i + 1] == '"' -> { field.append('"'); i++ }
++                    ch == '"' -> quoted = !quoted
++                    ch == ',' && !quoted -> { row.add(field.toString()); field.setLength(0) }
++                    (ch == '\n' || ch == '\r') && !quoted -> {
++                        if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++
++                        row.add(field.toString()); field.setLength(0)
++                        if (row.any { it.isNotEmpty() }) rows.add(row)
++                        row = mutableListOf()
++                    }
++                    else -> field.append(ch)
++                }
++                i++
++            }
++            if (field.isNotEmpty() || row.isNotEmpty()) {
++                row.add(field.toString())
++                if (row.any { it.isNotEmpty() }) rows.add(row)
++            }
++            return rows
++        }
++        fun value(r: Map<String, String>, key: String, vararg aliases: String): String? =
++            (listOf(key) + aliases).firstNotNullOfOrNull { r[it]?.takeIf(String::isNotEmpty) }
++        fun num(r: Map<String, String>, key: String, vararg aliases: String): Double? = value(r, key, *aliases)?.toDoubleOrNull()
++        fun lng(r: Map<String, String>, key: String, default: Long = 0L): Long = value(r, key)?.toLongOrNull() ?: default
++        fun integer(r: Map<String, String>, key: String): Int = value(r, key)?.toIntOrNull() ?: 0
++        fun readRows(files: Map<String, String>, name: String): List<Map<String, String>> {
++            val parsed = parseCsv(files[name] ?: return emptyList())
++            if (parsed.isEmpty()) return emptyList()
++            val headers = parsed.first().map { it.trim().removePrefix("\uFEFF") }
++            return parsed.drop(1).mapNotNull { cells ->
++                if (cells.isEmpty()) null else headers.mapIndexedNotNull { i, h -> if (i < cells.size) h to cells[i] else null }.toMap()
++            }
++        }
++        val files = mutableMapOf<String, String>()
++        context.contentResolver.openInputStream(uri).use { stream ->
++            requireNotNull(stream) { "Не удалось открыть выбранный файл" }
++            java.util.zip.ZipInputStream(stream.buffered()).use { zip ->
++                var entry = zip.nextEntry
++                while (entry != null) {
++                    if (!entry.isDirectory && entry.name.endsWith(".csv", true))
++                        files[entry.name.substringAfterLast('/')] = zip.readBytes().toString(Charsets.UTF_8).removePrefix("\uFEFF")
++                    zip.closeEntry()
++                    entry = zip.nextEntry
++                }
++            }
++        }
++        require(files.containsKey("signal_log.csv") && files.containsKey("market_candles.csv")) {
++            "Это не экспорт Crypto Radar: не найдены обязательные CSV-файлы"
++        }
++        val db = writableDatabase
++        val counts = linkedMapOf<String, Int>()
++        db.beginTransaction()
++        try {
++            val idMap = mutableMapOf<Long, Long>()
++            var syntheticId = 1L
++            var maxId = db.rawQuery("SELECT COALESCE(MAX(id),0) FROM signals", null).use { if (it.moveToFirst()) it.getLong(0) else 0L }
++            for (r in readRows(files, "signal_log.csv")) {
++                val sourceId = lng(r, "id", syntheticId)
++                syntheticId = maxOf(syntheticId + 1, sourceId + 1)
++                val created = lng(r, "created_ms")
++                val symbol = value(r, "symbol") ?: continue
++                val existing = db.rawQuery("SELECT id FROM signals WHERE symbol=? AND created_ms=? LIMIT 1", arrayOf(symbol, created.toString())).use { if (it.moveToFirst()) it.getLong(0) else null }
++                val targetId = existing ?: run {
++                    val idTaken = db.rawQuery("SELECT 1 FROM signals WHERE id=?", arrayOf(sourceId.toString())).use { it.moveToFirst() }
++                    val newId = if (sourceId > 0 && !idTaken) sourceId else ++maxId
++                    maxId = maxOf(maxId, newId)
++                    val cv = ContentValues().apply {
++                        put("id", newId); put("created_ms", created); put("symbol", symbol)
++                        put("side", value(r, "side") ?: "WATCH"); put("score", integer(r, "score"))
++                        put("price", num(r, "price") ?: 0.0); num(r, "cap")?.let { put("cap", it) }
++                        put("volume_ratio", num(r, "volume_ratio") ?: 0.0); num(r, "oi_change")?.let { put("oi_change", it) }
++                        num(r, "funding")?.let { put("funding", it) }; num(r, "spread")?.let { put("spread", it) }
++                        put("reasons", value(r, "reasons") ?: ""); put("invalidation", value(r, "invalidation") ?: "")
++                        put("state", "HISTORICAL")
++                    }
++                    db.insertOrThrow("signals", null, cv)
++                    newId
++                }
++                idMap[sourceId] = targetId
++            }
++            counts["signals"] = idMap.size
++            fun insert(name: String, table: String, make: (Map<String, String>) -> ContentValues?) {
++                var n = 0
++                for (r in readRows(files, name)) {
++                    val cv = make(r) ?: continue
++                    if (db.insertWithOnConflict(table, null, cv, SQLiteDatabase.CONFLICT_REPLACE) != -1L) n++
++                }
++                counts[table] = n
++            }
++            insert("market_candles.csv", "candles") { r ->
++                val symbol = value(r, "symbol") ?: return@insert null
++                ContentValues().apply {
++                    put("symbol", symbol); put("start_ms", lng(r, "start_ms"))
++                    num(r, "open")?.let { put("open", it) }; num(r, "high")?.let { put("high", it) }
++                    num(r, "low")?.let { put("low", it) }; num(r, "close")?.let { put("close", it) }
++                    num(r, "volume_base")?.let { put("volume_base", it) }
++                    num(r, "turnover_usdt", "turnover")?.let { put("turnover", it) }
++                }
++            }
++            insert("oi_history.csv", "oi_history") { r ->
++                val symbol = value(r, "symbol") ?: return@insert null
++                ContentValues().apply {
++                    put("symbol", symbol); put("timestamp_ms", lng(r, "timestamp_ms"))
++                    num(r, "oi_value_base")?.let { put("oi_value_base", it) }; num(r, "oi_change_pct")?.let { put("oi_change_pct", it) }
++                }
++            }
++            insert("funding_history.csv", "funding_history") { r ->
++                val symbol = value(r, "symbol") ?: return@insert null
++                ContentValues().apply {
++                    put("symbol", symbol); put("observed_ms", lng(r, "observed_ms"))
++                    value(r, "funding_time_ms")?.toLongOrNull()?.let { put("funding_time_ms", it) }
++                    put("funding_pct", num(r, "funding_pct") ?: 0.0)
++                }
++            }
++            insert("signal_observations.csv", "signal_observations") { r ->
++                val mapped = idMap[lng(r, "signal_id", -1)] ?: return@insert null
++                val observed = lng(r, "observed_ms")
++                val duplicate = db.rawQuery("SELECT 1 FROM signal_observations WHERE signal_id=? AND observed_ms=? LIMIT 1", arrayOf(mapped.toString(), observed.toString())).use { it.moveToFirst() }
++                if (duplicate) return@insert null
++                ContentValues().apply {
++                    put("signal_id", mapped); put("observed_ms", observed); put("side", value(r, "side") ?: "WATCH")
++                    put("score", integer(r, "score")); put("price", num(r, "price") ?: 0.0)
++                    put("volume_ratio", num(r, "volume_ratio") ?: 0.0); num(r, "oi_change")?.let { put("oi_change", it) }
++                    num(r, "funding_pct")?.let { put("funding_pct", it) }; num(r, "spread_pct")?.let { put("spread_pct", it) }
++                }
++            }
++            insert("signal_outcomes.csv", "signal_outcomes") { r ->
++                val mapped = idMap[lng(r, "signal_id", -1)] ?: return@insert null
++                ContentValues().apply {
++                    put("signal_id", mapped); put("horizon_min", integer(r, "horizon_min")); put("target_ms", lng(r, "target_ms"))
++                    value(r, "measured_ms")?.toLongOrNull()?.let { put("measured_ms", it) }
++                    put("entry_price", num(r, "entry_price") ?: 0.0); num(r, "exit_price")?.let { put("exit_price", it) }
++                    num(r, "market_return_pct")?.let { put("market_return_pct", it) }; num(r, "directional_return_pct")?.let { put("directional_return_pct", it) }
++                    put("status", value(r, "status") ?: "PENDING")
++                }
++            }
++            insert("favorites.csv", "favorites") { r ->
++                val symbol = value(r, "symbol") ?: return@insert null
++                ContentValues().apply { put("symbol", symbol); put("added_ms", lng(r, "added_ms", System.currentTimeMillis())) }
++            }
++            insert("signal_conflicts.csv", "signal_conflicts") { r ->
++                val symbol = value(r, "symbol") ?: return@insert null
++                val oldId = lng(r, "active_signal_id", -1)
++                ContentValues().apply {
++                    put("blocked_ms", lng(r, "blocked_ms")); put("symbol", symbol); put("active_signal_id", idMap[oldId] ?: oldId)
++                    put("candidate_side", value(r, "candidate_side") ?: "WATCH"); put("candidate_score", integer(r, "candidate_score"))
++                    put("candidate_price", num(r, "candidate_price") ?: 0.0); put("reasons", value(r, "reasons") ?: "")
++                }
++            }
++            db.setTransactionSuccessful()
++        } finally { db.endTransaction() }
++        return counts
++    }
++
+     fun exportCsv(context: Context): java.io.File {
+--- a/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/MainActivity.kt
++++ b/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/MainActivity.kt
+@@ -224,6 +224,7 @@
+         content.addView(historyCard)
+         content.addView(space(12))
+         content.addView(actionButton("ЭКСПОРТ ИСТОРИИ  ·  CSV", panel2, white) { exportCsv() }, fullWidth())
++        content.addView(actionButton("ИМПОРТ ИСТОРИИ  ·  ZIP", panel2, cyan) { importCsvZip() }, fullWidth())
+         content.addView(space(18))
+         content.addView(label("ПРАВИЛА РАДАРА", 10f, muted, true))
+         content.addView(label("Market cap $30M–$1B  ·  Turnover 24h ≥ $1M\nАномалия: закрытый 15m бар ≥ 3× медианы\n70+ сильный кандидат  ·  55–69 наблюдение\nПубличные API. Без торговых ключей и автосделок.", 11f, muted, false).apply { setLineSpacing(dp(4).toFloat(), 1f); setPadding(0, dp(8), 0, 0) })
+@@ -577,6 +578,32 @@
+         status.text = "Сканирование запущено. Первичная загрузка cap может занять несколько минут."
+     }
+ 
++    private fun importCsvZip() {
++        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
++            addCategory(Intent.CATEGORY_OPENABLE)
++            type = "application/zip"
++        }
++        startActivityForResult(intent, 902)
++    }
++
++    @Deprecated("Deprecated by Android, retained for broad device compatibility")
++    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
++        super.onActivityResult(requestCode, resultCode, data)
++        if (requestCode == 902 && resultCode == RESULT_OK) {
++            val uri = data?.data ?: return
++            status.text = "Импорт истории… Не закрывай приложение."
++            Thread {
++                val result = runCatching { RadarDb(this).importCsvZip(this, uri) }
++                runOnUiThread {
++                    result.onSuccess { counts ->
++                        status.text = "Импорт завершён: " + counts.entries.joinToString(" · ") { "\${it.key}: \${it.value}" }
++                        refresh.run()
++                    }.onFailure { status.text = "Импорт не выполнен: \${it.message}" }
++                }
++            }.start()
++        }
++    }
++
+     private fun exportCsv() {
+         runCatching {
+             val file = RadarDb(this).exportCsv(this)
