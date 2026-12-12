@@ -20,7 +20,85 @@ jobs:
       - name: Add ZIP history import
         run: patch -p1 < .github/patches/restore-history.patch
       - name: Stabilize ZIP import handling
-        run: patch -p1 < .github/patches/stabilize-import.patch
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/MainActivity.kt")
+          s = p.read_text()
+          old = """    private fun importCsvZip() {
+                  val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                      addCategory(Intent.CATEGORY_OPENABLE)
+                      type = "application/zip"
+                  }
+                  startActivityForResult(intent, 902)
+              }
+
+              @Deprecated("Deprecated by Android, retained for broad device compatibility")
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == 902 && resultCode == RESULT_OK) {
+                      val uri = data?.data ?: return
+                      status.text = "Импорт истории… Не закрывай приложение."
+                      Thread {
+                          val result = runCatching { RadarDb(this).importCsvZip(this, uri) }
+                          runOnUiThread {
+                              result.onSuccess { counts ->
+                                  status.text = "Импорт завершён: " + counts.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
+                                  refresh.run()
+                              }.onFailure { status.text = "Импорт не выполнен: ${it.message}" }
+                          }
+                      }.start()
+                  }
+              }
+          """
+          new = """    private fun importCsvZip() {
+                  val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                      addCategory(Intent.CATEGORY_OPENABLE)
+                      type = "*/*"
+                      putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                  }
+                  try {
+                      startActivityForResult(intent, 902)
+                  } catch (t: Throwable) {
+                      status.text = "Не удалось открыть выбор архива: ${t.message ?: t.javaClass.simpleName}"
+                      android.util.Log.e("CryptoRadarImport", "Cannot launch ZIP picker", t)
+                  }
+              }
+
+              @Deprecated("Deprecated by Android, retained for broad device compatibility")
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == 902 && resultCode == RESULT_OK) {
+                      val uri = data?.data ?: return
+                      status.text = "Импорт истории… Не закрывай приложение."
+                      Thread({
+                          val result = try {
+                              Result.success(RadarDb(applicationContext).importCsvZip(applicationContext, uri))
+                          } catch (t: Throwable) {
+                              android.util.Log.e("CryptoRadarImport", "ZIP import failed", t)
+                              Result.failure<Map<String, Int>>(t)
+                          }
+                          runOnUiThread {
+                              result.onSuccess { counts ->
+                                  status.text = "Импорт завершён: " + counts.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
+                                  try {
+                                      refresh.run()
+                                  } catch (t: Throwable) {
+                                      android.util.Log.e("CryptoRadarImport", "UI refresh failed after import", t)
+                                      status.text = "История импортирована. Обновление экрана не удалось: ${t.message ?: t.javaClass.simpleName}"
+                                  }
+                              }.onFailure { error ->
+                                  status.text = "Импорт не выполнен: ${error.message ?: error.javaClass.simpleName}"
+                              }
+                          }
+                      }, "crypto-radar-history-import").start()
+                  }
+              }
+          """
+          if old not in s:
+              raise SystemExit("Expected ZIP import handler not found; refusing unsafe edit")
+          p.write_text(s.replace(old, new, 1))
+          PY
       - name: Isolate app package
         run: |
           python3 - <<'PY'
