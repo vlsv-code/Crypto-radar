@@ -1,11 +1,10 @@
-
 name: Build Crypto Radar APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'Crypto_Radar_Android_Source_1_0.zip'
+      - 'CryptoRadar_Android_1.9.0_Source.zip'
       - '.github/workflows/build-apk.yml'
 
 jobs:
@@ -16,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Extract project
-        run: unzip Crypto_Radar_Android_Source_1_0.zip
+        run: unzip CryptoRadar_Android_1.9.0_Source.zip
 
       - uses: actions/setup-java@v4
         with:
