@@ -7,6 +7,7 @@ on:
       - 'CryptoRadar_Android_1.9.0_Source.zip'
       - '.github/workflows/build-apk.yml'
       - '.github/patches/**'
+      - 'docs/CRYPTO_RADAR_2.0_SPEC.md'
 
 jobs:
   build:
@@ -102,6 +103,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Upload extracted source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: crypto-radar-source-inspection
+          path: CryptoRadarAndroid/
+          retention-days: 7
       - name: Build APK
         working-directory: CryptoRadarAndroid
         run: gradle assembleDebug
