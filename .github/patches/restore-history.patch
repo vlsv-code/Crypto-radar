@@ -1,6 +1,6 @@
 --- a/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/RadarDb.kt
 +++ b/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/RadarDb.kt
-@@ -527,6 +527,152 @@
+@@ -527,4 +527,171 @@
          if (it.moveToFirst()) "${java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.getLong(0)))} · ${it.getString(1)}\n${it.getString(2)}" else "Сканирований пока не было"
      }
  
