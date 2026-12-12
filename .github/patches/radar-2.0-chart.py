@@ -142,6 +142,7 @@ new = r'''private class CandlestickChartView(
 }
 
 '''
+new = new.replace(r"\${", "${")
 s = s[:a] + new + s[b:]
 p.write_text(s)
 print("Interactive chart patch applied.")
