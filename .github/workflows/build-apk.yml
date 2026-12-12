@@ -82,6 +82,8 @@ jobs:
               raise SystemExit(f"ZIP handler replacement count: {n}")
           p.write_text(s)
 
+      - name: Apply Crypto Radar 2.0 risk model and UI
+        run: python3 .github/patches/radar-2.0-implementation.py
       - name: Isolate app package
         run: |
           python3 - <<'PY'
@@ -90,8 +92,8 @@ jobs:
           p = Path("CryptoRadarAndroid/app/build.gradle.kts")
           s = p.read_text()
           s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v193"', s, count=1)
-          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 15', s, count=1)
-          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.9.3"', s, count=1)
+          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 16', s, count=1)
+          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.0.0"', s, count=1)
           if (a, b, c) != (1, 1, 1):
               raise SystemExit(f"Gradle fields not found: {(a,b,c)}")
           p.write_text(s)
