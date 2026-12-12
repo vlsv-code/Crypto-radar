@@ -30,10 +30,23 @@ e("app/src/main/java/com/cryptoradar/app/RadarScanner.kt",[
                     val atr = closed.takeLast(15).zipWithNext().map { (prev, cur) ->
                         max(cur.high-cur.low, max(abs(cur.high-prev.close), abs(cur.low-prev.close)))
                     }.average().takeIf { it.isFinite() && it > 0.0 } ?: (entry*0.005)
-                    val structure = when (side) { "LONG" -> abs(entry-latest.low); "SHORT" -> abs(latest.high-entry); else -> 0.0 }
-                    val riskDistance = if (side=="LONG" || side=="SHORT") max(structure*2.0, atr*2.0) else null
+                    // Legacy geometry used the latest signal candle extreme as SL,
+                    // with TP1/TP2/TP3 at 1R/2R/3R. Keep that baseline explicit:
+                    // new SL is never closer than 2x legacy SL distance; ATR can widen it further.
+                    val legacyStopDistance = when (side) {
+                        "LONG" -> abs(entry-latest.low)
+                        "SHORT" -> abs(latest.high-entry)
+                        else -> 0.0
+                    }
+                    val minimumWideStopDistance = legacyStopDistance * 2.0
+                    val volatilityFloor = atr * 2.0
+                    val riskDistance = if ((side=="LONG" || side=="SHORT") &&
+                        entry.isFinite() && entry > 0.0 && legacyStopDistance.isFinite()) {
+                        max(minimumWideStopDistance, volatilityFloor).takeIf { it.isFinite() && it > 0.0 }
+                    } else null
                     val direction = if (side=="SHORT") -1.0 else 1.0
                     val stopLoss = riskDistance?.let { entry-direction*it }
+                    // Relative to the legacy 1R/2R/3R targets, these are >=2x farther.
                     val takeProfit1 = riskDistance?.let { entry+direction*it*2.0 }
                     val takeProfit2 = riskDistance?.let { entry+direction*it*4.0 }
                     val takeProfit3 = riskDistance?.let { entry+direction*it*6.0 }
