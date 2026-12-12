@@ -21,6 +21,9 @@ jobs:
       - name: Apply Kotlin compile fixes
         run: patch -p1 < .github/patches/fix-mainactivity-compile.patch
 
+      - name: Add ZIP history import
+        run: patch -p1 < .github/patches/restore-history.patch
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
