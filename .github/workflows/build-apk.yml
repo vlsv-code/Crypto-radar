@@ -20,68 +20,64 @@ jobs:
         run: patch -p1 < .github/patches/fix-mainactivity-compile.patch
       - name: Add ZIP history import
         run: patch -p1 < .github/patches/restore-history.patch
-      - name: Stabilize ZIP import handling
+      - name: Harden ZIP picker and import callback
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/MainActivity.kt")
           s = p.read_text()
-          import re
-          s, n = re.subn(
-              r'    private fun importCsvZip\(\) \{.*?(?=    private fun exportCsv\(\))',
-              r'''    private fun importCsvZip() {
-                  val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+          replacement = r'''    private fun importCsvZip() {
+                  val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                       addCategory(Intent.CATEGORY_OPENABLE)
-                      type = "*/*"
-                      putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                      type = "application/zip"
+                      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                   }
                   try {
-                      startActivityForResult(intent, 902)
+                      startActivityForResult(Intent.createChooser(intent, "Выбери архив истории Crypto Radar"), 902)
                   } catch (t: Throwable) {
-                      status.text = "Не удалось открыть выбор архива: ${t.message ?: t.javaClass.simpleName}"
                       android.util.Log.e("CryptoRadarImport", "Cannot launch ZIP picker", t)
+                      status.text = "Не удалось открыть выбор архива: ${t.message ?: t.javaClass.simpleName}"
                   }
               }
 
               @Deprecated("Deprecated by Android, retained for broad device compatibility")
               override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-                  super.onActivityResult(requestCode, resultCode, data)
-                  if (requestCode == 902 && resultCode == RESULT_OK) {
-                      val uri = data?.data ?: return
-                      status.text = "Импорт истории… Не закрывай приложение."
+                  try {
+                      super.onActivityResult(requestCode, resultCode, data)
+                      if (requestCode != 902 || resultCode != RESULT_OK) return
+                      val uri = data?.data ?: run {
+                          status.text = "Файл не выбран"
+                          return
+                      }
+                      status.text = "Файл выбран. Подготовка импорта…"
                       Thread({
-                          val result = try {
-                              Result.success(RadarDb(applicationContext).importCsvZip(applicationContext, uri))
+                          try {
+                              val counts = RadarDb(applicationContext).importCsvZip(applicationContext, uri)
+                              runOnUiThread {
+                                  status.text = "История импортирована: " + counts.entries.joinToString(" · ") { "${it.key}: ${it.value}" } + ". Перезапусти экран для обновления."
+                              }
                           } catch (t: Throwable) {
                               android.util.Log.e("CryptoRadarImport", "ZIP import failed", t)
-                              Result.failure<Map<String, Int>>(t)
-                          }
-                          runOnUiThread {
-                              result.onSuccess { counts ->
-                                  status.text = "Импорт завершён: " + counts.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
-                                  try {
-                                      refresh.run()
-                                  } catch (t: Throwable) {
-                                      android.util.Log.e("CryptoRadarImport", "UI refresh failed after import", t)
-                                      status.text = "История импортирована. Обновление экрана не удалось: ${t.message ?: t.javaClass.simpleName}"
-                                  }
-                              }.onFailure { error ->
-                                  status.text = "Импорт не выполнен: ${error.message ?: error.javaClass.simpleName}"
-                              }
+                              val detail = "${t.javaClass.simpleName}: ${t.message ?: "без описания"}"
+                              runOnUiThread { status.text = "Импорт не выполнен: $detail" }
                           }
                       }, "crypto-radar-history-import").start()
+                  } catch (t: Throwable) {
+                      android.util.Log.e("CryptoRadarImport", "Picker result callback failed", t)
+                      try {
+                          status.text = "Ошибка выбора файла: ${t.javaClass.simpleName}: ${t.message ?: "без описания"}"
+                      } catch (_: Throwable) { }
                   }
               }
 
-              ''',
-              s,
-              count=1,
-              flags=re.S
-          )
+              '''
+          s, n = re.subn(r'    private fun importCsvZip\\(\\) \\{.*?(?=    private fun exportCsv\\(\\))',
+                         lambda _: replacement, s, count=1, flags=re.S)
           if n != 1:
               raise SystemExit(f"ZIP handler replacement count: {n}")
           p.write_text(s)
-
+          PY
       - name: Apply Crypto Radar 2.0 risk model and UI
         run: python3 .github/patches/radar-2.0-implementation.py
       - name: Add interactive candlestick chart controls
@@ -93,9 +89,9 @@ jobs:
           import re
           p = Path("CryptoRadarAndroid/app/build.gradle.kts")
           s = p.read_text()
-          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v200"', s, count=1)
-          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 16', s, count=1)
-          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.0.0"', s, count=1)
+          s, a = re.subn(r'applicationId\\s*=\\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v201"', s, count=1)
+          s, b = re.subn(r'versionCode\\s*=\\s*\\d+', 'versionCode = 17', s, count=1)
+          s, c = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "2.0.1"', s, count=1)
           if (a, b, c) != (1, 1, 1):
               raise SystemExit(f"Gradle fields not found: {(a,b,c)}")
           p.write_text(s)
@@ -118,5 +114,5 @@ jobs:
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: crypto-radar-2.0.0-apk
+          name: crypto-radar-2.0.1-apk
           path: CryptoRadarAndroid/app/build/outputs/apk/debug/app-debug.apk
