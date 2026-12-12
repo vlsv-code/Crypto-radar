@@ -27,7 +27,7 @@ jobs:
           s = p.read_text()
           import re
           s, n = re.subn(
-              r'    private fun importCsvZip\\(\\) \\{.*?(?=    private fun exportCsv\\(\\))',
+              r'    private fun importCsvZip\(\) \{.*?(?=    private fun exportCsv\(\))',
               r'''    private fun importCsvZip() {
                   val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                       addCategory(Intent.CATEGORY_OPENABLE)
