@@ -146,3 +146,51 @@ new = new.replace(r"\${", "${")
 s = s[:a] + new + s[b:]
 p.write_text(s)
 print("Interactive chart patch applied.")
+
+
+# Make the chart own touch gestures inside the surrounding ScrollView.
+s = p.read_text()
+touch_pairs = [
+('''    private var scaling = false
+    private val scaleDetector''','''    private var scaling = false
+    private var longPressTriggered = false
+    private val longPressAction = Runnable { selectedIndex = indexAt(downX); longPressTriggered = true; invalidate() }
+    private val scaleDetector'''),
+('''            android.view.MotionEvent.ACTION_DOWN -> { downX=event.x; lastX=event.x; dragging=false; return true }
+            android.view.MotionEvent.ACTION_POINTER_DOWN -> { scaling=true; return true }''','''            android.view.MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                downX=event.x; lastX=event.x; dragging=false; longPressTriggered=false
+                postDelayed(longPressAction, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                return true
+            }
+            android.view.MotionEvent.ACTION_POINTER_DOWN -> {
+                removeCallbacks(longPressAction)
+                scaling=true; dragging=false
+                parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }'''),
+('''                    if (kotlin.math.abs(event.x-downX)>5f*d) dragging=true''','''                    if (kotlin.math.abs(event.x-downX)>5f*d) { dragging=true; removeCallbacks(longPressAction) }'''),
+('''            android.view.MotionEvent.ACTION_UP -> {
+                if (!dragging && !scaling) { selectedIndex=indexAt(event.x); invalidate() }
+                scaling=false; performClick(); return true
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> { dragging=false; scaling=false; return true }''','''            android.view.MotionEvent.ACTION_UP -> {
+                removeCallbacks(longPressAction)
+                if (!dragging && !scaling && !longPressTriggered) { selectedIndex=indexAt(event.x); invalidate() }
+                dragging=false; scaling=false
+                parent?.requestDisallowInterceptTouchEvent(false)
+                performClick(); return true
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longPressAction); dragging=false; scaling=false
+                parent?.requestDisallowInterceptTouchEvent(false); return true
+            }'''),
+('''    override fun performClick(): Boolean { super.performClick(); return true }''','''    override fun performClick(): Boolean { super.performClick(); return true }
+    override fun onDetachedFromWindow() { removeCallbacks(longPressAction); super.onDetachedFromWindow() }'''),
+('''            canvas.drawText("O ${fmtPrice(c.open)}  H ${fmtPrice(c.high)}  L ${fmtPrice(c.low)}  C ${fmtPrice(c.close)}",left,10f*d,text)''','''            canvas.drawText("${java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(c.startMs))}  O ${fmtPrice(c.open)}  H ${fmtPrice(c.high)}  L ${fmtPrice(c.low)}  C ${fmtPrice(c.close)}",left,10f*d,text)'''),
+('''        } else canvas.drawText(String.format(java.util.Locale.US,"%.6g",maxPrice),left,10f*d,text)''','''        } else canvas.drawText("Коснись свечи или удерживай палец · ${String.format(java.util.Locale.US,"%.6g",maxPrice)}",left,10f*d,text)''')
+]
+for old, new in touch_pairs:
+    if old not in s: raise SystemExit("chart interaction anchor missing: " + old[:70])
+    s=s.replace(old,new,1)
+p.write_text(s)
