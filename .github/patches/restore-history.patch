@@ -1,7 +1,7 @@
 --- a/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/RadarDb.kt
 +++ b/CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/RadarDb.kt
 @@ -527,6 +527,152 @@
-         if (it.moveToFirst()) "\${java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.getLong(0)))} · \${it.getString(1)}\n\${it.getString(2)}" else "Сканирований пока не было"
+         if (it.moveToFirst()) "${java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.getLong(0)))} · ${it.getString(1)}\n${it.getString(2)}" else "Сканирований пока не было"
      }
  
 +    /**
@@ -204,9 +204,9 @@
 +                val result = runCatching { RadarDb(this).importCsvZip(this, uri) }
 +                runOnUiThread {
 +                    result.onSuccess { counts ->
-+                        status.text = "Импорт завершён: " + counts.entries.joinToString(" · ") { "\${it.key}: \${it.value}" }
++                        status.text = "Импорт завершён: " + counts.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
 +                        refresh.run()
-+                    }.onFailure { status.text = "Импорт не выполнен: \${it.message}" }
++                    }.onFailure { status.text = "Импорт не выполнен: ${it.message}" }
 +                }
 +            }.start()
 +        }
