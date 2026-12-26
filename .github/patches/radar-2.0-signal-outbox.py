@@ -45,7 +45,7 @@ edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
             db.execSQL("ALTER TABLE signals ADD COLUMN timeframe TEXT")
             db.execSQL("ALTER TABLE signals ADD COLUMN source TEXT")
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_signals_signal_key ON signals(signal_key) WHERE signal_key IS NOT NULL")
-            db.execSQL("CREATE TABLE IF NOT EXISTS outbox_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT, signal_key TEXT NOT NULL UNIQUE, created_ms INTEGER NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, delivered_ms INTEGER)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS outbox_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT, signal_key TEXT NOT NULL UNIQUE, created_ms INTEGER NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, delivered_ms INTEGER, exported_ms INTEGER)")
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_outbox_status_created ON outbox_events(status,created_ms)")
         }
     }
@@ -123,8 +123,61 @@ edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
         return "CR1-$digest"
     }
 
+    fun exportPendingOutbox(context: Context, limit: Int = 100): Int {
+        if (android.os.Build.VERSION.SDK_INT < 29) return 0
+        val db = writableDatabase
+        data class Pending(val id: Long, val key: String, val payload: String)
+        val rows = mutableListOf<Pending>()
+        db.rawQuery(
+            "SELECT event_id,signal_key,payload_json FROM outbox_events WHERE exported_ms IS NULL ORDER BY created_ms LIMIT ?",
+            arrayOf(limit.coerceIn(1, 500).toString())
+        ).use { c ->
+            while (c.moveToNext()) rows.add(Pending(c.getLong(0), c.getString(1), c.getString(2)))
+        }
+        var exported = 0
+        val resolver = context.contentResolver
+        val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val relativePath = android.os.Environment.DIRECTORY_DOWNLOADS + "/CryptoRadar/outbox/"
+        for (row in rows) {
+            try {
+                val fileName = row.key + ".json"
+                val selection = "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH}=?"
+                val existing = resolver.query(
+                    collection,
+                    arrayOf(android.provider.BaseColumns._ID),
+                    selection,
+                    arrayOf(fileName, relativePath),
+                    null
+                )?.use { c ->
+                    if (c.moveToFirst()) android.content.ContentUris.withAppendedId(collection, c.getLong(0)) else null
+                }
+                val uri = existing ?: resolver.insert(collection, ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                }) ?: throw IllegalStateException("MediaStore insert returned null")
+                resolver.update(uri, ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                }, null, null)
+                resolver.openOutputStream(uri, "wt")?.use { stream ->
+                    stream.write(row.payload.toByteArray(Charsets.UTF_8))
+                } ?: throw IllegalStateException("Cannot open outbox event file")
+                resolver.update(uri, ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                }, null, null)
+                val ack = ContentValues().apply { put("exported_ms", System.currentTimeMillis()) }
+                db.update("outbox_events", ack, "event_id=? AND exported_ms IS NULL", arrayOf(row.id.toString()))
+                exported++
+            } catch (t: Throwable) {
+                android.util.Log.e("CryptoRadarOutbox", "Export failed for ${row.key}", t)
+            }
+        }
+        return exported
+    }
+
     fun pendingOutboxCount(): Int = readableDatabase.rawQuery(
-        "SELECT COUNT(*) FROM outbox_events WHERE status='PENDING'", null
+        "SELECT COUNT(*) FROM outbox_events WHERE status='PENDING' AND exported_ms IS NULL", null
     ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
     fun saveRun''')
@@ -132,7 +185,12 @@ edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
 
 edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
     ('db.execSQL("CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, created_ms INTEGER, status TEXT, details TEXT)")',
-     'db.execSQL("CREATE TABLE outbox_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT, signal_key TEXT NOT NULL UNIQUE, created_ms INTEGER NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'PENDING\', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, delivered_ms INTEGER)")\n        db.execSQL("CREATE INDEX idx_outbox_status_created ON outbox_events(status,created_ms)")\n        db.execSQL("CREATE UNIQUE INDEX idx_signals_signal_key ON signals(signal_key) WHERE signal_key IS NOT NULL")\n        db.execSQL("CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, created_ms INTEGER, status TEXT, details TEXT)")')
+     'db.execSQL("CREATE TABLE outbox_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT, signal_key TEXT NOT NULL UNIQUE, created_ms INTEGER NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'PENDING\', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, delivered_ms INTEGER, exported_ms INTEGER)")\n        db.execSQL("CREATE INDEX idx_outbox_status_created ON outbox_events(status,created_ms)")\n        db.execSQL("CREATE UNIQUE INDEX idx_signals_signal_key ON signals(signal_key) WHERE signal_key IS NOT NULL")\n        db.execSQL("CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, created_ms INTEGER, status TEXT, details TEXT)")')
+])
+
+edit("app/src/main/java/com/cryptoradar/app/ScanWorker.kt", [
+    ('        val result = RadarScanner(applicationContext).run()',
+     '        val result = RadarScanner(applicationContext).run()\n        runCatching { RadarDb(applicationContext).exportPendingOutbox(applicationContext) }\n            .onFailure { android.util.Log.e("CryptoRadarOutbox", "Outbox export pass failed", it) }')
 ])
 
 print("Signal identity + SQLite outbox patch applied.")
