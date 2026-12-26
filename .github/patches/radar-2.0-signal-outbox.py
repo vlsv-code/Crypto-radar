@@ -163,9 +163,10 @@ edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
                 resolver.openOutputStream(uri, "wt")?.use { stream ->
                     stream.write(row.payload.toByteArray(Charsets.UTF_8))
                 } ?: throw IllegalStateException("Cannot open outbox event file")
-                resolver.update(uri, ContentValues().apply {
+                val published = resolver.update(uri, ContentValues().apply {
                     put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
                 }, null, null)
+                if (published <= 0) throw IllegalStateException("MediaStore did not publish outbox event")
                 val ack = ContentValues().apply { put("exported_ms", System.currentTimeMillis()) }
                 db.update("outbox_events", ack, "event_id=? AND exported_ms IS NULL", arrayOf(row.id.toString()))
                 exported++
