@@ -194,4 +194,9 @@ edit("app/src/main/java/com/cryptoradar/app/ScanWorker.kt", [
      '        val result = RadarScanner(applicationContext).run()\n        runCatching { RadarDb(applicationContext).exportPendingOutbox(applicationContext) }\n            .onFailure { android.util.Log.e("CryptoRadarOutbox", "Outbox export pass failed", it) }')
 ])
 
+edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
+    ('addCsv("signal_log.csv", "created_ms,symbol,side,score,price,cap,volume_ratio,oi_change,funding,spread,reasons,invalidation,state,stop_loss,take_profit_1,take_profit_2,take_profit_3,risk_model",\n                "SELECT created_ms,symbol,side,score,price,cap,volume_ratio,oi_change,funding,spread,reasons,invalidation,state,stop_loss,take_profit_1,take_profit_2,take_profit_3,risk_model FROM signals ORDER BY created_ms", 18)',
+     'addCsv("signal_log.csv", "id,created_ms,symbol,side,score,price,cap,volume_ratio,oi_change,funding,spread,reasons,invalidation,state,stop_loss,take_profit_1,take_profit_2,take_profit_3,risk_model",\n                "SELECT id,created_ms,symbol,side,score,price,cap,volume_ratio,oi_change,funding,spread,reasons,invalidation,state,stop_loss,take_profit_1,take_profit_2,take_profit_3,risk_model FROM signals ORDER BY created_ms", 19)')
+])
+
 print("Signal identity + SQLite outbox patch applied.")
