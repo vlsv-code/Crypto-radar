@@ -1,6 +1,6 @@
 # Crypto Radar Signal Contract v1
 
-Status: phase 1 code is committed on `feature/radar-2.0-terminal-risk`; Telegram delivery is not enabled. The installed 2.0.4 app is unchanged.
+Status: app-side signal identity, SQLite outbox, and shared-Downloads export are committed on `feature/radar-2.0-terminal-risk`; Telegram consumer is not enabled. The installed 2.0.4 app is unchanged.
 
 ## Goal
 
