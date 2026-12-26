@@ -110,7 +110,8 @@ jobs:
         with:
           name: crypto-radar-source-inspection
           path: CryptoRadarAndroid/
-          retention-days: 7
+          if-no-files-found: error
+          retention-days: 30
       - name: Build APK
         working-directory: CryptoRadarAndroid
         run: gradle assembleDebug
@@ -118,3 +119,5 @@ jobs:
         with:
           name: crypto-radar-2.0.4-apk
           path: CryptoRadarAndroid/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
