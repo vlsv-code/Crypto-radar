@@ -28,7 +28,7 @@ db.execute("""CREATE TABLE outbox_events(
  event_id INTEGER PRIMARY KEY AUTOINCREMENT, signal_key TEXT NOT NULL UNIQUE,
  created_ms INTEGER NOT NULL, payload_json TEXT NOT NULL,
  status TEXT NOT NULL DEFAULT 'PENDING', attempts INTEGER NOT NULL DEFAULT 0,
- last_error TEXT, delivered_ms INTEGER
+ last_error TEXT, delivered_ms INTEGER, exported_ms INTEGER
 )""")
 db.execute("CREATE INDEX idx_outbox_status_created ON outbox_events(status,created_ms)")\nassert "exported_ms" in {row[1] for row in db.execute("PRAGMA table_info(outbox_events)")}
 
