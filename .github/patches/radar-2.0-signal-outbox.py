@@ -130,4 +130,9 @@ edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
     fun saveRun''')
 ])
 
+edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
+    ('db.execSQL("CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, created_ms INTEGER, status TEXT, details TEXT)")',
+     'db.execSQL("CREATE TABLE outbox_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT, signal_key TEXT NOT NULL UNIQUE, created_ms INTEGER NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'PENDING\', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, delivered_ms INTEGER)")\n        db.execSQL("CREATE INDEX idx_outbox_status_created ON outbox_events(status,created_ms)")\n        db.execSQL("CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, created_ms INTEGER, status TEXT, details TEXT)")')
+])
+
 print("Signal identity + SQLite outbox patch applied.")
