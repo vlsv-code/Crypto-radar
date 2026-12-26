@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 
 db = sqlite3.connect(":memory:")
 db.execute("""
@@ -56,5 +57,10 @@ try:
     raise AssertionError("duplicate outbox event unexpectedly accepted")
 except sqlite3.IntegrityError:
     pass
+
+source = Path("CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/RadarDb.kt").read_text()
+assert 'addCsv("signal_log.csv", "id,created_ms,symbol,side' in source
+assert 'SELECT id,created_ms,symbol,side,score,price' in source
+assert 'idMap[lng(r, "signal_id", -1)]' in source
 
 print("PASS: v7 -> v8 additive migration preserves signal history and enforces unique signal/outbox keys.")
