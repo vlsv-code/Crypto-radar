@@ -61,7 +61,7 @@ edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
                 put("signal_key", signalKey)
                 put("strategy_version", "radar-2.0")
                 put("timeframe", "15m")
-                put("source", "android")
+                put("source", "android_app")
             }
         }
         val db = writableDatabase
@@ -92,7 +92,7 @@ edit("app/src/main/java/com/cryptoradar/app/RadarDb.kt", [
                 .put("timeframe", "15m")
                 .put("candle_start_ms", m.candleStartMs)
                 .put("strategy_version", "radar-2.0")
-                .put("source", "android")
+                .put("source", "android_app")
                 .put("created_ms", createdMs)
                 .put("score", m.score)
                 .put("price", m.price)
