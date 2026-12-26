@@ -84,6 +84,8 @@ jobs:
         run: python3 .github/patches/radar-2.0-signal-quality.py
       - name: Add interactive candlestick chart controls
         run: python3 .github/patches/radar-2.0-chart.py
+      - name: Add canonical signal identity and transactional outbox
+        run: python3 .github/patches/radar-2.0-signal-outbox.py
       - name: Isolate app package
         run: |
           python3 - <<'PY'
