@@ -64,3 +64,19 @@ assert 'SELECT id,created_ms,symbol,side,score,price' in source
 assert 'idMap[lng(r, "signal_id", -1)]' in source
 
 print("PASS: v7 -> v8 additive migration preserves signal history and enforces unique signal/outbox keys.")
+
+
+# Verify the real Android source keeps signal + outbox insertion in one DB transaction.
+record_start = source.index("fun recordSignalObservation")
+record_end = source.index("fun expireInvalidatedSignal", record_start)
+record_method = source[record_start:record_end]
+save_start = source.index("fun saveSignal")
+save_end = source.index("private fun canonicalSignalKey", save_start)
+save_method = source[save_start:save_end]
+assert "db.beginTransaction()" in record_method
+assert "val signalId = if (active != null)" in record_method
+assert record_method.rfind("db.setTransactionSuccessful()") > record_method.index("val signalId = if (active != null)")
+assert "val signalId = db.insert(\"signals\", null, v)" in save_method
+assert 'db.insertWithOnConflict("outbox_events", null, event, SQLiteDatabase.CONFLICT_IGNORE)' in save_method
+assert "db.endTransaction()" in record_method
+print("PASS: real Android source inserts directional signal and outbox event inside the same SQLite transaction.")
