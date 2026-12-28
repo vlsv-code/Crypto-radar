@@ -201,6 +201,7 @@ field_anchor = '    private var backgroundWorkObserver: androidx.lifecycle.Obser
 field_add = field_anchor + '''    private var manualWorkLiveData: androidx.lifecycle.LiveData<List<WorkInfo>>? = null
     private var manualWorkObserver: androidx.lifecycle.Observer<List<WorkInfo>>? = null
     private var periodicDiagnosticText: String = "Автосканирование: проверка…"
+    private var latestBackgroundDiagnostic: String = ""
     private var manualDiagnosticText: String = "Ручной запуск: ещё не выполнялся."
 '''
 if field_anchor in s and "manualWorkLiveData" not in s:
