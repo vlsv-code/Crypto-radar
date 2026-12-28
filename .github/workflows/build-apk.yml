@@ -90,16 +90,16 @@ jobs:
         run: python3 .github/patches/test-radar-2.0-outbox-migration.py
       - name: Add background scan diagnostics
         run: python3 .github/patches/radar-2.0-background-diagnostics.py
-      - name: Isolate app package
+      - name: Isolate app package for safe parallel install
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           p = Path("CryptoRadarAndroid/app/build.gradle.kts")
           s = p.read_text()
-          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v205"', s, count=1)
-          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 21', s, count=1)
-          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.0.5"', s, count=1)
+          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v206"', s, count=1)
+          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 22', s, count=1)
+          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.0.6"', s, count=1)
           if (a, b, c) != (1, 1, 1):
               raise SystemExit(f"Gradle fields not found: {(a,b,c)}")
           p.write_text(s)
@@ -114,7 +114,7 @@ jobs:
       - name: Upload extracted source for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: crypto-radar-source-inspection
+          name: crypto-radar-source-inspection-2.0.6
           path: CryptoRadarAndroid/
           if-no-files-found: error
           retention-days: 30
@@ -123,7 +123,7 @@ jobs:
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: crypto-radar-2.0.5-apk
+          name: crypto-radar-2.0.6-background-diagnostics-apk
           path: CryptoRadarAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
