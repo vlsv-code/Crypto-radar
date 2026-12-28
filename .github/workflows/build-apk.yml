@@ -131,3 +131,5 @@ jobs:
           retention-days: 30
 
 # Rebuild after correcting diagnostics patch
+
+# Rebuild with single-pass diagnostics patch
