@@ -259,7 +259,7 @@ method = r'''    private fun observeBackgroundWork() {
     }
 
 '''
-s = s.slice(0,start) + method + s.slice(end)
+s = s[:start] + method + s[end:]
 s = s.replace('WorkManager.getInstance(this).enqueueUniqueWork("crypto_radar_manual", ExistingWorkPolicy.REPLACE, req)',
               'WorkManager.getInstance(this).enqueueUniqueWork("crypto_radar_manual", ExistingWorkPolicy.KEEP, req)')
 s = s.replace('        status.text = "Сканирование запущено. Первичная загрузка cap может занять несколько минут."',
