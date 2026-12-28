@@ -197,7 +197,7 @@ print("Applied background diagnostics + outbox counters")
 # the unrelated periodic job as ENQUEUED.
 main = root / "MainActivity.kt"
 s = main.read_text()
-field_anchor = '    private var backgroundWorkObserver: androidx.lifecycle.Observer<List<WorkInfo>>? = null\\n'
+field_anchor = '    private var backgroundWorkObserver: androidx.lifecycle.Observer<List<WorkInfo>>? = null\n'
 field_add = field_anchor + '''    private var manualWorkLiveData: androidx.lifecycle.LiveData<List<WorkInfo>>? = null
     private var manualWorkObserver: androidx.lifecycle.Observer<List<WorkInfo>>? = null
     private var periodicDiagnosticText: String = "Автосканирование: проверка…"
@@ -218,7 +218,7 @@ method = r'''    private fun observeBackgroundWork() {
             WorkInfo.State.CANCELLED -> "ОТМЕНЕНО"
         }
         fun render() {
-            latestBackgroundDiagnostic = periodicDiagnosticText + "\\n\\n" + manualDiagnosticText
+            latestBackgroundDiagnostic = periodicDiagnosticText + "\n\n" + manualDiagnosticText
             if (::backgroundDiagnostics.isInitialized) backgroundDiagnostics.text = latestBackgroundDiagnostic
         }
         val periodicObserver = androidx.lifecycle.Observer<List<WorkInfo>> { infos ->
@@ -231,8 +231,8 @@ method = r'''    private fun observeBackgroundWork() {
                     java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM).format(java.util.Date(nextRun))
                 val detail = info.outputData.getString("summary")
                     ?: info.progress.getString("summary")
-                "АВТОСКАНИРОВАНИЕ: ${stateName(info)}\\nСледующее окно (оценка): $nextText · повторы: ${info.runAttemptCount}" +
-                    if (detail.isNullOrBlank()) "" else "\\nРезультат: " + detail.lineSequence().firstOrNull { it.startsWith("OUTBOX_DIAG:") }?.take(180).orEmpty()
+                "АВТОСКАНИРОВАНИЕ: ${stateName(info)}\nСледующее окно (оценка): $nextText · повторы: ${info.runAttemptCount}" +
+                    if (detail.isNullOrBlank()) "" else "\nРезультат: " + detail.lineSequence().firstOrNull { it.startsWith("OUTBOX_DIAG:") }?.take(180).orEmpty()
             }
             render()
         }
@@ -243,7 +243,7 @@ method = r'''    private fun observeBackgroundWork() {
             } else {
                 val detail = info.outputData.getString("summary") ?: info.progress.getString("summary")
                 "РУЧНОЙ ЗАПУСК: ${stateName(info)} · повторы: ${info.runAttemptCount}" +
-                    if (detail.isNullOrBlank()) "" else "\\nРезультат: " + detail.lineSequence().firstOrNull { it.startsWith("OUTBOX_DIAG:") }?.take(220).orEmpty()
+                    if (detail.isNullOrBlank()) "" else "\nРезультат: " + detail.lineSequence().firstOrNull { it.startsWith("OUTBOX_DIAG:") }?.take(220).orEmpty()
             }
             render()
         }
