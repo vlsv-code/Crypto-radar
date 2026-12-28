@@ -69,7 +69,7 @@ elif "qualifiedCandidates++" not in s:
 old = '''            db.saveRun("OK", summary)
             if (strong.isNotEmpty()) RadarNotifications.notify'''
 new = '''            val scanDiag = "SCAN_DIAG: universe=" + universe.size +
-                " selected=" + selected.size + " cap_candidates=" + capCandidates.size +
+                " selected=" + selected.size + " caps_loaded=" + caps.size + " cap_coverage=" + capCoverage + " cap_candidates=" + capCandidates.size +
                 " metrics=" + metrics.size + " directional=" + directionalCandidates +
                 " qualified_ge55=" + qualifiedCandidates + " accepted=" + acceptedObservations +
                 " conflicts=" + blockedConflicts + " no_history_or_api_errors=" + noHistory +
@@ -84,7 +84,7 @@ if old in s:
 elif "val scanDiag = " not in s:
     raise SystemExit("RadarScanner summary save anchor missing")
 
-s = s.replace("            summary\\n", "            diagnosticSummary\\n", 1)
+s = s.replace("            summary", "            diagnosticSummary", 1)
 scanner.write_text(s)
 
 worker = root / "ScanWorker.kt"
