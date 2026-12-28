@@ -20,6 +20,47 @@ if "fun outboxEventCount()" not in s:
     s = s.replace(anchor, methods + anchor, 1)
 db.write_text(s)
 
+
+main = root / "MainActivity.kt"
+s = main.read_text()
+field_anchor = '    private lateinit var backgroundDiagnostics: TextView\n'
+field_new = field_anchor + '    private var latestBackgroundDiagnostic: String = "Диагностика ещё не получена. Дождись первого сканирования."\n'
+if "latestBackgroundDiagnostic" not in s:
+    if s.count(field_anchor) != 1:
+        raise SystemExit("MainActivity diagnostics field anchor missing/ambiguous")
+    s = s.replace(field_anchor, field_new, 1)
+
+view_anchor = '''        diagnosticsCard.addView(backgroundDiagnostics)
+        content.addView(diagnosticsCard)
+'''
+view_new = '''        diagnosticsCard.addView(backgroundDiagnostics)
+        diagnosticsCard.addView(actionButton("КОПИРОВАТЬ ДИАГНОСТИКУ", panel2, cyan) {
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Crypto Radar diagnostics", latestBackgroundDiagnostic))
+            android.widget.Toast.makeText(this, "Диагностика скопирована", android.widget.Toast.LENGTH_SHORT).show()
+        }.apply { layoutParams = fullWidth() })
+        content.addView(diagnosticsCard)
+'''
+if "КОПИРОВАТЬ ДИАГНОСТИКУ" not in s:
+    if s.count(view_anchor) != 1:
+        raise SystemExit("MainActivity diagnostics button anchor missing/ambiguous")
+    s = s.replace(view_anchor, view_new, 1)
+
+observer_anchor = '''            val fullDetail = info.outputData.getString("summary")
+            val detail = fullDetail?.lineSequence()?.firstOrNull { it.startsWith("OUTBOX_DIAG:") }
+'''
+observer_new = '''            val fullDetail = info.outputData.getString("summary")
+            latestBackgroundDiagnostic = "Состояние: $state\\nПланировщик: WorkManager · интервал 15 мин\\nСледующее окно (оценка): $nextText\\nПовторы после сбоя: ${info.runAttemptCount}\\n" +
+                (fullDetail ?: "Подробный результат сканирования пока отсутствует.")
+            val detail = fullDetail?.lineSequence()?.firstOrNull { it.startsWith("OUTBOX_DIAG:") }
+'''
+if "latestBackgroundDiagnostic = \"Состояние:" not in s:
+    if s.count(observer_anchor) != 1:
+        raise SystemExit("MainActivity fullDetail anchor missing/ambiguous")
+    s = s.replace(observer_anchor, observer_new, 1)
+main.write_text(s)
+
+
 scanner = root / "RadarScanner.kt"
 s = scanner.read_text()
 old = '''        val api = BybitApi(); val db = RadarDb(context)
