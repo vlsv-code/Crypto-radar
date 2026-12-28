@@ -167,7 +167,7 @@ replacement = '''            val result = RadarScanner(applicationContext).run()
                 .getOrDefault(-1)
             val outboxDiag = runCatching { db.outboxDiagnostics() }
                 .getOrElse { "diagnostics_error=" + it.javaClass.simpleName + ":" + (it.message ?: "unknown") }
-            val summary = "OUTBOX_DIAG: exported=" + exported + "; " + outboxDiag + "\\\\n" + result
+            val summary = "OUTBOX_DIAG: exported=" + exported + "; " + outboxDiag + "\\n" + result
             Log.i("CryptoRadarOutbox", summary.lineSequence().first())
             setProgress(androidx.work.workDataOf("summary" to summary.take(8000)))
 '''
