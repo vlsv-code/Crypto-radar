@@ -97,7 +97,7 @@ jobs:
           import re
           p = Path("CryptoRadarAndroid/app/build.gradle.kts")
           s = p.read_text()
-          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v206"', s, count=1)
+          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v207"', s, count=1)
           s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 23', s, count=1)
           s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.0.7"', s, count=1)
           if (a, b, c) != (1, 1, 1):
