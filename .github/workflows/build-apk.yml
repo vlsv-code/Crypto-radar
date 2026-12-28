@@ -90,8 +90,6 @@ jobs:
         run: python3 .github/patches/test-radar-2.0-outbox-migration.py
       - name: Add background scan diagnostics
         run: python3 .github/patches/radar-2.0-background-diagnostics.py
-      - name: Add per-scan signal and Outbox counters
-        run: python3 .github/patches/radar-2.0-scan-outbox-counters.py
       - name: Redesign UI into Analysis and Developer terminal workspaces
         run: python3 .github/patches/radar-2.1-terminal-layout.py
       - name: Isolate app package for safe parallel install
