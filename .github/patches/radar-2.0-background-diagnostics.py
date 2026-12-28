@@ -127,4 +127,65 @@ class ScanWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     }
 }
 ''')
-print("Applied background diagnostics patch")
+
+# Add a compact, read-only view of signal/outbox state for field diagnosis.
+db = root / "RadarDb.kt"
+s = db.read_text()
+marker = '''    fun pendingOutboxCount(): Int = readableDatabase.rawQuery(
+        "SELECT COUNT(*) FROM outbox_events WHERE status='PENDING' AND exported_ms IS NULL", null
+    ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+'''
+method = '''    fun outboxDiagnostics(): String {
+        val db = readableDatabase
+        val signalCount = db.rawQuery("SELECT COUNT(*) FROM signals WHERE signal_key IS NOT NULL", null).use {
+            if (it.moveToFirst()) it.getInt(0) else 0
+        }
+        val stats = db.rawQuery(
+            "SELECT COUNT(*), COALESCE(SUM(CASE WHEN exported_ms IS NULL THEN 1 ELSE 0 END),0), MAX(created_ms) FROM outbox_events",
+            null
+        ).use {
+            if (it.moveToFirst()) Triple(it.getInt(0), it.getInt(1), it.getLong(2)) else Triple(0, 0, 0L)
+        }
+        return "signals_with_key=" + signalCount + " events=" + stats.first +
+            " not_exported=" + stats.second + " latest_event_ms=" + stats.third
+    }
+
+'''
+if marker in s:
+    s = s.replace(marker, marker + "\n" + method, 1)
+elif "fun outboxDiagnostics()" not in s:
+    raise SystemExit("RadarDb outbox diagnostics anchor missing")
+db.write_text(s)
+
+worker = root / "ScanWorker.kt"
+s = worker.read_text()
+start = s.index("            val result = RadarScanner(applicationContext).run()")
+end = s.index("            val elapsed =", start)
+replacement = '''            val result = RadarScanner(applicationContext).run()
+            val exported = runCatching { db.exportPendingOutbox(applicationContext) }
+                .onFailure { Log.e("CryptoRadarOutbox", "Outbox export pass failed", it) }
+                .getOrDefault(-1)
+            val outboxDiag = runCatching { db.outboxDiagnostics() }
+                .getOrElse { "diagnostics_error=" + it.javaClass.simpleName + ":" + (it.message ?: "unknown") }
+            val summary = "OUTBOX_DIAG: exported=" + exported + "; " + outboxDiag + "\\\\n" + result
+            Log.i("CryptoRadarOutbox", summary.lineSequence().first())
+            setProgress(androidx.work.workDataOf("summary" to summary.take(8000)))
+'''
+s = s[:start] + replacement + s[end:]
+s = s.replace('Result.success(androidx.work.workDataOf("summary" to result.take(8000)))',
+              'Result.success(androidx.work.workDataOf("summary" to summary.take(8000)))', 1)
+worker.write_text(s)
+
+main = root / "MainActivity.kt"
+s = main.read_text()
+old = '            val detail = info.outputData.getString("summary")?.take(180)'
+new = '''            val fullDetail = info.outputData.getString("summary")
+            val detail = fullDetail?.lineSequence()?.firstOrNull { it.startsWith("OUTBOX_DIAG:") }
+                ?: fullDetail?.take(180)'''
+if old in s:
+    s = s.replace(old, new, 1)
+elif "val fullDetail = info.outputData.getString" not in s:
+    raise SystemExit("MainActivity outbox diagnostics display anchor missing")
+main.write_text(s)
+
+print("Applied background diagnostics + outbox counters")
