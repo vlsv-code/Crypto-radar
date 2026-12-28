@@ -88,6 +88,8 @@ jobs:
         run: python3 .github/patches/radar-2.0-signal-outbox.py
       - name: Verify SQLite v7 to v8 history-preserving migration
         run: python3 .github/patches/test-radar-2.0-outbox-migration.py
+      - name: Add background scan diagnostics
+        run: python3 .github/patches/radar-2.0-background-diagnostics.py
       - name: Isolate app package
         run: |
           python3 - <<'PY'
