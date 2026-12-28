@@ -3,19 +3,30 @@ from pathlib import Path
 root = Path("CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app")
 main = root / "MainActivity.kt"
 s = main.read_text()
+
+# WorkManager imports differ between the 1.9 source archive and inspected 2.0.5 output.
+if "import androidx.work.WorkInfo" not in s:
+    lines = s.splitlines()
+    work_imports = [i for i, line in enumerate(lines) if line.startswith("import androidx.work.")]
+    insert_at = max(work_imports) + 1 if work_imports else 1
+    lines.insert(insert_at, "import androidx.work.WorkInfo")
+    s = "\n".join(lines) + "\n"
+
 replacements = [
-    ('import androidx.work.ExistingPeriodicWorkPolicy\\n', 'import androidx.work.ExistingPeriodicWorkPolicy\\nimport androidx.work.WorkInfo\\n'),
-    ('    private lateinit var monitorBadge: TextView\\n', '    private lateinit var monitorBadge: TextView\\n    private lateinit var backgroundDiagnostics: TextView\\n'),
-    ('        buildUi()\\n        handler.post(refresh)\\n', '        buildUi()\\n        observeBackgroundWork()\\n        handler.post(refresh)\\n'),
+    ('    private lateinit var monitorBadge: TextView\n', '    private lateinit var monitorBadge: TextView\n    private lateinit var backgroundDiagnostics: TextView\n'),
+    ('        buildUi()\n        handler.post(refresh)\n', '        buildUi()\n        observeBackgroundWork()\n        handler.post(refresh)\n'),
     ('PeriodicWorkRequestBuilder<ScanWorker>(15, TimeUnit.MINUTES).setConstraints(constraints).build()', 'PeriodicWorkRequestBuilder<ScanWorker>(15, TimeUnit.MINUTES).setConstraints(constraints).addTag("crypto_radar_periodic").build()'),
     ('enqueueUniquePeriodicWork("crypto_radar_15m", ExistingPeriodicWorkPolicy.KEEP, request)', 'enqueueUniquePeriodicWork("crypto_radar_15m", ExistingPeriodicWorkPolicy.UPDATE, request)'),
     ('OneTimeWorkRequestBuilder<ScanWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()', 'OneTimeWorkRequestBuilder<ScanWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).addTag("crypto_radar_manual").build()'),
 ]
 for old, new in replacements:
     count = s.count(old)
+    if count == 0 and new in s:
+        continue
     if count != 1:
         raise SystemExit(f"MainActivity replacement expected once, got {count}: {old[:90]}")
     s = s.replace(old, new, 1)
+
 ui_anchor = '''        statusCard.addView(status)
         content.addView(statusCard)
         content.addView(space(9))
@@ -33,10 +44,12 @@ ui_replacement = '''        statusCard.addView(status)
         content.addView(diagnosticsCard)
         content.addView(space(9))
 '''
-if s.count(ui_anchor) != 1:
+if ui_anchor in s:
+    s = s.replace(ui_anchor, ui_replacement, 1)
+elif "ФОНОВЫЙ ПЛАНИРОВЩИК" not in s:
     raise SystemExit("MainActivity UI anchor missing or ambiguous")
-s = s.replace(ui_anchor, ui_replacement, 1)
-method_anchor = '    private fun startScan() {\\n'
+
+method_anchor = '    private fun startScan() {\n'
 method = '''    private fun observeBackgroundWork() {
         WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData("crypto_radar_15m")
             .observe(this) { infos ->
@@ -64,9 +77,10 @@ method = '''    private fun observeBackgroundWork() {
     }
 
 '''
-if s.count(method_anchor) != 1:
-    raise SystemExit("MainActivity method anchor missing or ambiguous")
-s = s.replace(method_anchor, method + method_anchor, 1)
+if method_anchor in s:
+    s = s.replace(method_anchor, method + method_anchor, 1)
+elif "private fun observeBackgroundWork()" not in s:
+    raise SystemExit("MainActivity method anchor missing")
 main.write_text(s)
 
 worker = root / "ScanWorker.kt"
