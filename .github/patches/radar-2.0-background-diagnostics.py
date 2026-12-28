@@ -17,6 +17,16 @@ replacements = [
     ('PeriodicWorkRequestBuilder<ScanWorker>(15, TimeUnit.MINUTES).setConstraints(constraints).build()', 'PeriodicWorkRequestBuilder<ScanWorker>(15, TimeUnit.MINUTES).setConstraints(constraints).addTag("crypto_radar_periodic").build()'),
     ('enqueueUniquePeriodicWork("crypto_radar_15m", ExistingPeriodicWorkPolicy.KEEP, request)', 'enqueueUniquePeriodicWork("crypto_radar_15m", ExistingPeriodicWorkPolicy.UPDATE, request)'),
     ('OneTimeWorkRequestBuilder<ScanWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()', 'OneTimeWorkRequestBuilder<ScanWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).addTag("crypto_radar_manual").build()'),
+    ('    override fun onDestroy() { handler.removeCallbacks(refresh); super.onDestroy() }\n', '''    override fun onDestroy() {
+        handler.removeCallbacks(refresh)
+        val liveData = backgroundWorkLiveData
+        val observer = backgroundWorkObserver
+        if (liveData != null && observer != null) liveData.removeObserver(observer)
+        backgroundWorkObserver = null
+        backgroundWorkLiveData = null
+        super.onDestroy()
+    }
+'''),
 ]
 for old, new in replacements:
     count = s.count(old)
@@ -76,15 +86,6 @@ method = '''    private fun observeBackgroundWork() {
         val liveData = WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData("crypto_radar_15m")
         backgroundWorkLiveData = liveData
         liveData.observeForever(observer)
-    }
-
-    override fun onDestroy() {
-        val liveData = backgroundWorkLiveData
-        val observer = backgroundWorkObserver
-        if (liveData != null && observer != null) liveData.removeObserver(observer)
-        backgroundWorkObserver = null
-        backgroundWorkLiveData = null
-        super.onDestroy()
     }
 
 '''
