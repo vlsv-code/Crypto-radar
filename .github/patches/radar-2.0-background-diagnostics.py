@@ -189,3 +189,100 @@ elif "val fullDetail = info.outputData.getString" not in s:
 main.write_text(s)
 
 print("Applied background diagnostics + outbox counters")
+
+
+# 2.1.1: expose manual work state as well as the periodic scheduler.
+# The old diagnostics watched only "crypto_radar_15m", so pressing the
+# manual-scan button could enqueue work while the screen continued to show
+# the unrelated periodic job as ENQUEUED.
+main = root / "MainActivity.kt"
+s = main.read_text()
+field_anchor = '    private var backgroundWorkObserver: androidx.lifecycle.Observer<List<WorkInfo>>? = null\\n'
+field_add = field_anchor + '''    private var manualWorkLiveData: androidx.lifecycle.LiveData<List<WorkInfo>>? = null
+    private var manualWorkObserver: androidx.lifecycle.Observer<List<WorkInfo>>? = null
+    private var periodicDiagnosticText: String = "Автосканирование: проверка…"
+    private var manualDiagnosticText: String = "Ручной запуск: ещё не выполнялся."
+'''
+if field_anchor in s and "manualWorkLiveData" not in s:
+    s = s.replace(field_anchor, field_add, 1)
+
+start = s.index("    private fun observeBackgroundWork() {")
+end = s.index("    private fun startScan() {", start)
+method = r'''    private fun observeBackgroundWork() {
+        fun stateName(info: WorkInfo): String = when (info.state) {
+            WorkInfo.State.ENQUEUED -> "ОЖИДАЕТ ЗАПУСКА"
+            WorkInfo.State.RUNNING -> "СКАНИРОВАНИЕ ВЫПОЛНЯЕТСЯ"
+            WorkInfo.State.SUCCEEDED -> "ЗАВЕРШЕНО"
+            WorkInfo.State.FAILED -> "ОШИБКА"
+            WorkInfo.State.BLOCKED -> "ЗАБЛОКИРОВАНО"
+            WorkInfo.State.CANCELLED -> "ОТМЕНЕНО"
+        }
+        fun render() {
+            latestBackgroundDiagnostic = periodicDiagnosticText + "\\n\\n" + manualDiagnosticText
+            if (::backgroundDiagnostics.isInitialized) backgroundDiagnostics.text = latestBackgroundDiagnostic
+        }
+        val periodicObserver = androidx.lifecycle.Observer<List<WorkInfo>> { infos ->
+            val info = infos.firstOrNull()
+            periodicDiagnosticText = if (info == null) {
+                "АВТОСКАНИРОВАНИЕ: задача не зарегистрирована."
+            } else {
+                val nextRun = info.nextScheduleTimeMillis
+                val nextText = if (nextRun <= 0L || nextRun == Long.MAX_VALUE) "не рассчитано" else
+                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM).format(java.util.Date(nextRun))
+                val detail = info.outputData.getString("summary")
+                    ?: info.progress.getString("summary")
+                "АВТОСКАНИРОВАНИЕ: ${stateName(info)}\\nСледующее окно (оценка): $nextText · повторы: ${info.runAttemptCount}" +
+                    if (detail.isNullOrBlank()) "" else "\\nРезультат: " + detail.lineSequence().firstOrNull { it.startsWith("OUTBOX_DIAG:") }?.take(180).orEmpty()
+            }
+            render()
+        }
+        val manualObserver = androidx.lifecycle.Observer<List<WorkInfo>> { infos ->
+            val info = infos.firstOrNull()
+            manualDiagnosticText = if (info == null) {
+                "РУЧНОЙ ЗАПУСК: ещё не выполнялся."
+            } else {
+                val detail = info.outputData.getString("summary") ?: info.progress.getString("summary")
+                "РУЧНОЙ ЗАПУСК: ${stateName(info)} · повторы: ${info.runAttemptCount}" +
+                    if (detail.isNullOrBlank()) "" else "\\nРезультат: " + detail.lineSequence().firstOrNull { it.startsWith("OUTBOX_DIAG:") }?.take(220).orEmpty()
+            }
+            render()
+        }
+        backgroundWorkObserver = periodicObserver
+        manualWorkObserver = manualObserver
+        val wm = WorkManager.getInstance(this)
+        val periodicLiveData = wm.getWorkInfosForUniqueWorkLiveData("crypto_radar_15m")
+        val manualLiveData = wm.getWorkInfosForUniqueWorkLiveData("crypto_radar_manual")
+        backgroundWorkLiveData = periodicLiveData
+        manualWorkLiveData = manualLiveData
+        periodicLiveData.observeForever(periodicObserver)
+        manualLiveData.observeForever(manualObserver)
+    }
+
+'''
+s = s.slice(0,start) + method + s.slice(end)
+s = s.replace('WorkManager.getInstance(this).enqueueUniqueWork("crypto_radar_manual", ExistingWorkPolicy.REPLACE, req)',
+              'WorkManager.getInstance(this).enqueueUniqueWork("crypto_radar_manual", ExistingWorkPolicy.KEEP, req)')
+s = s.replace('        status.text = "Сканирование запущено. Первичная загрузка cap может занять несколько минут."',
+'''        status.text = "Ручное сканирование поставлено в очередь. Статус отображается в разделе РАЗРАБОТКА."
+        android.widget.Toast.makeText(this, "Ручное сканирование поставлено в очередь", android.widget.Toast.LENGTH_SHORT).show()''')
+old_destroy = '''        val liveData = backgroundWorkLiveData
+        val observer = backgroundWorkObserver
+        if (liveData != null && observer != null) liveData.removeObserver(observer)
+        backgroundWorkObserver = null
+        backgroundWorkLiveData = null
+'''
+new_destroy = '''        val liveData = backgroundWorkLiveData
+        val observer = backgroundWorkObserver
+        if (liveData != null && observer != null) liveData.removeObserver(observer)
+        val manualLiveData = manualWorkLiveData
+        val manualObserver = manualWorkObserver
+        if (manualLiveData != null && manualObserver != null) manualLiveData.removeObserver(manualObserver)
+        backgroundWorkObserver = null
+        backgroundWorkLiveData = null
+        manualWorkObserver = null
+        manualWorkLiveData = null
+'''
+if old_destroy in s:
+    s = s.replace(old_destroy, new_destroy, 1)
+main.write_text(s)
+print("Added separate periodic/manual WorkManager diagnostics and non-cancelling manual enqueue")
