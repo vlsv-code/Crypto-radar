@@ -4,7 +4,6 @@ root = Path("CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app")
 main = root / "MainActivity.kt"
 s = main.read_text()
 
-# WorkManager imports differ between the 1.9 source archive and inspected 2.0.5 output.
 if "import androidx.work.WorkInfo" not in s:
     lines = s.splitlines()
     work_imports = [i for i, line in enumerate(lines) if line.startswith("import androidx.work.")]
@@ -13,7 +12,7 @@ if "import androidx.work.WorkInfo" not in s:
     s = "\n".join(lines) + "\n"
 
 replacements = [
-    ('    private lateinit var monitorBadge: TextView\n', '    private lateinit var monitorBadge: TextView\n    private lateinit var backgroundDiagnostics: TextView\n'),
+    ('    private lateinit var monitorBadge: TextView\n', '    private lateinit var monitorBadge: TextView\n    private lateinit var backgroundDiagnostics: TextView\n    private var backgroundWorkLiveData: androidx.lifecycle.LiveData<List<WorkInfo>>? = null\n    private var backgroundWorkObserver: androidx.lifecycle.Observer<List<WorkInfo>>? = null\n'),
     ('        buildUi()\n        handler.post(refresh)\n', '        buildUi()\n        observeBackgroundWork()\n        handler.post(refresh)\n'),
     ('PeriodicWorkRequestBuilder<ScanWorker>(15, TimeUnit.MINUTES).setConstraints(constraints).build()', 'PeriodicWorkRequestBuilder<ScanWorker>(15, TimeUnit.MINUTES).setConstraints(constraints).addTag("crypto_radar_periodic").build()'),
     ('enqueueUniquePeriodicWork("crypto_radar_15m", ExistingPeriodicWorkPolicy.KEEP, request)', 'enqueueUniquePeriodicWork("crypto_radar_15m", ExistingPeriodicWorkPolicy.UPDATE, request)'),
@@ -51,29 +50,41 @@ elif "ФОНОВЫЙ ПЛАНИРОВЩИК" not in s:
 
 method_anchor = '    private fun startScan() {\n'
 method = '''    private fun observeBackgroundWork() {
-        WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData("crypto_radar_15m")
-            .observe(this) { infos ->
-                if (!::backgroundDiagnostics.isInitialized) return@observe
-                val info = infos?.firstOrNull()
-                if (info == null) {
-                    backgroundDiagnostics.text = "Задача не зарегистрирована. При включённом мониторинге она будет создана при открытии приложения."
-                    return@observe
-                }
-                val state = when (info.state) {
-                    WorkInfo.State.ENQUEUED -> "ОЖИДАЕТ ЗАПУСКА"
-                    WorkInfo.State.RUNNING -> "СКАНИРОВАНИЕ ВЫПОЛНЯЕТСЯ"
-                    WorkInfo.State.SUCCEEDED -> "ЗАВЕРШЕНО"
-                    WorkInfo.State.FAILED -> "ОШИБКА"
-                    WorkInfo.State.BLOCKED -> "ЗАБЛОКИРОВАНО"
-                    WorkInfo.State.CANCELLED -> "ОТМЕНЕНО"
-                }
-                val lastPlan = if (info.periodStartTimeMillis > 0L)
-                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM).format(java.util.Date(info.periodStartTimeMillis))
-                else "ещё не запускалась"
-                val detail = info.outputData.getString("summary")?.take(180)
-                backgroundDiagnostics.text = "Состояние: $state\\nПланировщик: WorkManager · интервал 15 мин\\nПоследняя отметка цикла: $lastPlan\\nПовторы после сбоя: ${info.runAttemptCount}" +
-                    if (detail.isNullOrBlank()) "\\nAndroid может задерживать запуск из-за Doze, экономии батареи или отсутствия сети." else "\\nРезультат: $detail"
+        val observer = androidx.lifecycle.Observer<List<WorkInfo>> { infos ->
+            if (!::backgroundDiagnostics.isInitialized) return@Observer
+            val info = infos.firstOrNull()
+            if (info == null) {
+                backgroundDiagnostics.text = "Задача не зарегистрирована. При включённом мониторинге она будет создана при открытии приложения."
+                return@Observer
             }
+            val state = when (info.state) {
+                WorkInfo.State.ENQUEUED -> "ОЖИДАЕТ ЗАПУСКА"
+                WorkInfo.State.RUNNING -> "СКАНИРОВАНИЕ ВЫПОЛНЯЕТСЯ"
+                WorkInfo.State.SUCCEEDED -> "ЗАВЕРШЕНО"
+                WorkInfo.State.FAILED -> "ОШИБКА"
+                WorkInfo.State.BLOCKED -> "ЗАБЛОКИРОВАНО"
+                WorkInfo.State.CANCELLED -> "ОТМЕНЕНО"
+            }
+            val nextRun = info.nextScheduleTimeMillis
+            val nextText = if (nextRun <= 0L || nextRun == Long.MAX_VALUE) "не рассчитано" else
+                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM).format(java.util.Date(nextRun))
+            val detail = info.outputData.getString("summary")?.take(180)
+            backgroundDiagnostics.text = "Состояние: $state\\nПланировщик: WorkManager · интервал 15 мин\\nСледующее окно (оценка): $nextText\\nПовторы после сбоя: ${info.runAttemptCount}" +
+                if (detail.isNullOrBlank()) "\\nAndroid может задерживать запуск из-за Doze, экономии батареи или отсутствия сети." else "\\nРезультат: $detail"
+        }
+        backgroundWorkObserver = observer
+        val liveData = WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData("crypto_radar_15m")
+        backgroundWorkLiveData = liveData
+        liveData.observeForever(observer)
+    }
+
+    override fun onDestroy() {
+        val liveData = backgroundWorkLiveData
+        val observer = backgroundWorkObserver
+        if (liveData != null && observer != null) liveData.removeObserver(observer)
+        backgroundWorkObserver = null
+        backgroundWorkLiveData = null
+        super.onDestroy()
     }
 
 '''
