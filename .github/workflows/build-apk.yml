@@ -1,4 +1,4 @@
-name: Build Crypto Radar APK
+name: Build Crypto Radar APK # manual scan diagnostics fix verification
 
 on:
   workflow_dispatch:
