@@ -97,7 +97,7 @@ jobs:
       - name: Apply cap-first candidate selection
         run: python3 .github/patches/radar-2.1.4-cap-first.py
       - name: Stabilize CoinGecko and WorkManager scans
-        run: python3 .github/patches/radar-2.1.6-stability.py
+        run: python3 .github/patches/radar-2.1.5-stability.py
       - name: Add official Bybit DNS fallback
         run: python3 .github/patches/radar-2.1.6-bybit-host-fallback.py
       - name: Create separate 2.1.6 app package
