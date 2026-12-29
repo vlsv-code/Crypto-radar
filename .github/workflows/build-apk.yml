@@ -1,4 +1,4 @@
-name: Build Crypto Radar APK # cap-first candidate selection
+name: Build Crypto Radar APK # cap-first candidate selection retry
 
 on:
   workflow_dispatch:
