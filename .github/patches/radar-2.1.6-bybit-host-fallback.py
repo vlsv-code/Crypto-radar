@@ -4,8 +4,17 @@ import re
 
 p = Path("CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/BybitApi.kt")
 s = p.read_text()
-if "import java.net.UnknownHostException" not in s:
-    s = s.replace("import java.net.URL", "import java.net.URL\nimport java.net.UnknownHostException")
+# Normalize imports exactly; naive substring replacement also matched URLEncoder.
+lines = [line for line in s.splitlines() if not line.startswith("import java.net.")]
+insert_at = next(i for i, line in enumerate(lines) if line.startswith("import org.json"))
+lines[insert_at + 1:insert_at + 1] = [
+    "import java.net.HttpURLConnection",
+    "import java.net.URL",
+    "import java.net.URLEncoder",
+    "import java.net.UnknownHostException",
+]
+s = "\n".join(lines) + "\n"
+
 
 replacement = r'''    private val baseHosts = listOf("api.bybit.com", "api.bytick.com")
 
