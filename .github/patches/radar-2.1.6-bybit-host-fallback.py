@@ -1,4 +1,4 @@
-# Build trigger: 2.1.7 corrects diagnostics and adds EEA endpoint fallback.
+# Build trigger: 2.1.7 corrects diagnostics, adds EEA endpoint fallback, and uses package v217.
 from pathlib import Path
 import re
 
