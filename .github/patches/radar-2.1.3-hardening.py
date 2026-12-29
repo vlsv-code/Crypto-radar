@@ -105,7 +105,7 @@ new = '''        fun render() {
             val finished = diag.getLong("periodic_finished_ms", 0L)
             val lastPeriodic = if (finished > 0L) {
                 val stamp = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM).format(java.util.Date(finished))
-                "Последний фактический автоскан: $stamp · ${diag.getString("periodic_status", "UNKNOWN")}\\\\n" +
+                "Последний фактический автоскан: $stamp · ${diag.getString("periodic_status", "UNKNOWN")}\\n" +
                     (diag.getString("periodic_summary", "") ?: "").lineSequence().firstOrNull().orEmpty()
             } else "Последний фактический автоскан: ещё не зафиксирован."
             latestBackgroundDiagnostic = periodicDiagnosticText + "\\n" + lastPeriodic + "\\n\\n" + manualDiagnosticText
