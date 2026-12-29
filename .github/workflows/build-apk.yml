@@ -1,4 +1,4 @@
-name: Build Crypto Radar APK # 2.1.7 diagnostics and EEA endpoint fix
+name: Build Crypto Radar APK # 2.1.8 cancellation-safe scanner
 
 on:
   workflow_dispatch:
@@ -100,16 +100,18 @@ jobs:
         run: python3 .github/patches/radar-2.1.5-stability.py
       - name: Add Bybit endpoint fallback and fix diagnostic version
         run: python3 .github/patches/radar-2.1.6-bybit-host-fallback.py
-      - name: Create separate 2.1.7 app package
+      - name: Fix cancellation propagation and non-blocking retry waits
+        run: python3 .github/patches/radar-2.1.8-cancellation-safe.py
+      - name: Create separate 2.1.8 app package
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           p = Path("CryptoRadarAndroid/app/build.gradle.kts")
           s = p.read_text()
-          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v217"', s, count=1)
+          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v218"', s, count=1)
           s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 33', s, count=1)
-          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.1.7"', s, count=1)
+          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.1.8"', s, count=1)
           if (a, b, c) != (1, 1, 1):
               raise SystemExit(f"Gradle fields not found: {(a,b,c)}")
           p.write_text(s)
@@ -124,7 +126,7 @@ jobs:
       - name: Upload extracted source for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: crypto-radar-source-inspection-2.1.7
+          name: crypto-radar-source-inspection-2.1.8
           path: CryptoRadarAndroid/
           if-no-files-found: error
           retention-days: 30
@@ -133,7 +135,7 @@ jobs:
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: crypto-radar-2.1.7-apk
+          name: crypto-radar-2.1.8-apk
           path: CryptoRadarAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
