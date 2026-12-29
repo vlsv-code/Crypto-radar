@@ -100,14 +100,14 @@ jobs:
         run: python3 .github/patches/radar-2.1.5-stability.py
       - name: Add Bybit endpoint fallback and fix diagnostic version
         run: python3 .github/patches/radar-2.1.6-bybit-host-fallback.py
-      - name: Create separate 2.1.6 app package
+      - name: Create separate 2.1.7 app package
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           p = Path("CryptoRadarAndroid/app/build.gradle.kts")
           s = p.read_text()
-          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v216"', s, count=1)
+          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v217"', s, count=1)
           s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 33', s, count=1)
           s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.1.7"', s, count=1)
           if (a, b, c) != (1, 1, 1):
