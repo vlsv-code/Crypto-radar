@@ -16,6 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract project
         run: unzip CryptoRadar_Android_1.9.0_Source.zip
+      - name: Upload pristine Bybit client before patches
+        uses: actions/upload-artifact@v4
+        with:
+          name: crypto-radar-original-bybit-client
+          path: CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/BybitApi.kt
+          if-no-files-found: error
+          retention-days: 7
       - name: Apply Kotlin compile fixes
         run: patch -p1 < .github/patches/fix-mainactivity-compile.patch
       - name: Add ZIP history import
