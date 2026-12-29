@@ -50,6 +50,21 @@ ui_replacement = '''        statusCard.addView(status)
             setLineSpacing(dp(3).toFloat(), 1f)
         }
         diagnosticsCard.addView(backgroundDiagnostics)
+        val copyDiagnostics = actionButton("КОПИРОВАТЬ ДИАГНОСТИКУ", cyan, bg) {
+            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val report = buildString {
+                append("CRYPTO RADAR · ДИАГНОСТИКА\\n")
+                append("Версия: 2.1.1\\n")
+                append("Время: ").append(java.text.DateFormat.getDateTimeInstance().format(java.util.Date())).append("\\n\\n")
+                append(if (::backgroundDiagnostics.isInitialized) backgroundDiagnostics.text else "Диагностика ещё не загружена")
+                append("\\n\\n")
+                append("Состояние экрана: ").append(status.text)
+            }
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Crypto Radar diagnostics", report))
+            android.widget.Toast.makeText(this, "Диагностика скопирована", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        diagnosticsCard.addView(space(8))
+        diagnosticsCard.addView(copyDiagnostics)
         content.addView(diagnosticsCard)
         content.addView(space(9))
 '''
