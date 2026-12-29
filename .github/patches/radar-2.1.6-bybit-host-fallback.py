@@ -1,3 +1,4 @@
+# Build trigger: 2.1.6 workflow includes the official Bybit endpoint fallback.
 from pathlib import Path
 import re
 
