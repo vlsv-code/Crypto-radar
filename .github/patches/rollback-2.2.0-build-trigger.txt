@@ -1,0 +1,1 @@
+Build trigger for isolated 2.2.0 test using original BybitApi.kt from 1.9.0. No production behavior changes in this marker.
