@@ -95,7 +95,7 @@ worker.write_text(s)
 
 main = root / "MainActivity.kt"
 s = main.read_text()
-s = s.replace('append("Версия: 2.1.1\\n")', 'append("Версия: 2.1.3\\\\n")')
+s = s.replace('append("Версия: 2.1.1\\n")', 'append("Версия: 2.1.3\\n")')
 old = '''        fun render() {
             latestBackgroundDiagnostic = periodicDiagnosticText + "\\n\\n" + manualDiagnosticText
             if (::backgroundDiagnostics.isInitialized) backgroundDiagnostics.text = latestBackgroundDiagnostic
