@@ -1,4 +1,4 @@
-name: Build Crypto Radar APK # 2.1.9 Bybit endpoint diagnostics
+name: Build Crypto Radar APK # 2.2.0 isolated Bybit 1.9.0 rollback test
 
 on:
   workflow_dispatch:
@@ -104,16 +104,18 @@ jobs:
         run: python3 .github/patches/radar-2.1.8-cancellation-safe.py
       - name: Add per-endpoint Bybit diagnostics and correct version label
         run: python3 .github/patches/radar-2.1.9-bybit-diagnostics.py
-      - name: Create separate 2.1.9 app package
+      - name: Restore original Bybit API client from 1.9.0
+        run: cp rollback/BybitApi-1.9.0.kt CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app/BybitApi.kt
+      - name: Create separate 2.2.0 rollback-test package
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           p = Path("CryptoRadarAndroid/app/build.gradle.kts")
           s = p.read_text()
-          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v219"', s, count=1)
-          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 35', s, count=1)
-          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.1.9"', s, count=1)
+          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v220"', s, count=1)
+          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 36', s, count=1)
+          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.2.0"', s, count=1)
           if (a, b, c) != (1, 1, 1):
               raise SystemExit(f"Gradle fields not found: {(a,b,c)}")
           p.write_text(s)
@@ -137,7 +139,7 @@ jobs:
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: crypto-radar-2.1.9-apk
+          name: crypto-radar-2.2.0-bybit-rollback-test-apk
           path: CryptoRadarAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
