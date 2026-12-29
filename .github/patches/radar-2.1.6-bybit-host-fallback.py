@@ -46,3 +46,5 @@ s, n = re.subn(r'    private val base = "https://api\.bybit\.com".*?(?=    fun t
 if n != 1:
     raise SystemExit("Bybit API network block replacement count: " + str(n))
 p.write_text(s)
+
+# Rebuild after correcting the workflow patch path.
