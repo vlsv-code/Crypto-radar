@@ -1,6 +1,8 @@
 from pathlib import Path
 
 root = Path("CryptoRadarAndroid/app/src/main/java/com/cryptoradar/app")
+dollar = chr(36)
+
 worker = root / "ScanWorker.kt"
 s = worker.read_text(encoding="utf-8")
 s = s.replace(
@@ -20,13 +22,13 @@ catch_block = '''        } catch (t: Throwable) {
                 throw t
             }
             Log.e("CryptoRadarWorker", "$workKind scan crashed", t)
-            db.saveRun("ERROR", "$workKind worker exception: \${t.javaClass.simpleName}: \${t.message ?: "без описания"}")
+            db.saveRun("ERROR", "$workKind worker exception: @{t.javaClass.simpleName}: @{t.message ?: "без описания"}")
             if (workKind == "PERIODIC") diag.edit()
                 .putLong("periodic_finished_ms", System.currentTimeMillis())
                 .putString("periodic_status", "ERROR")
-                .putString("periodic_summary", "\${t.javaClass.simpleName}: \${t.message ?: "без описания"}").apply()
+                .putString("periodic_summary", "@{t.javaClass.simpleName}: @{t.message ?: "без описания"}").apply()
             Result.retry()
-        }'''
+        }'''.replace("@", dollar)
 s = s[:start] + catch_block + s[end:]
 worker.write_text(s, encoding="utf-8")
 
@@ -66,18 +68,17 @@ s = s.replace(
                 lastError = e.javaClass.simpleName + ": " + (e.message ?: "network error")
                 if (attempt < 3) delay(1200L shl attempt)'''
 )
-s = s.replace(
-    '''                } catch (e: Exception) {
-                    pageErrors.add("p$page: \${e.message}")
-                    cached
-                }''',
-    '''                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    pageErrors.add("p$page: \${e.message}")
+old_page = '''                } catch (e: Exception) {
+                    pageErrors.add("p$page: ''' + dollar + '''{e.message}")
                     cached
                 }'''
-)
+new_page = '''                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    pageErrors.add("p$page: ''' + dollar + '''{e.message}")
+                    cached
+                }'''
+s = s.replace(old_page, new_page)
 s = s.replace("if (page < 7) Thread.sleep(1800)", "if (page < 7) delay(1800)")
 if "Thread.sleep" in s:
     raise SystemExit("CoinGecko still contains blocking Thread.sleep")
