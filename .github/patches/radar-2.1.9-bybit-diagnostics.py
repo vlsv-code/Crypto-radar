@@ -64,8 +64,8 @@ p.write_text(s, encoding="utf-8")
 main = root / "MainActivity.kt"
 ms = main.read_text(encoding="utf-8")
 # Diagnostic version labels have varied escaping across prior build patches.
-ms, label_count = re.subn(r'append\\("Версия: [^"\\n]*"\\)', lambda _: 'append("Версия: 2.1.9\\\\n")', ms, count=1)
+ms, label_count = re.subn(r'append\("Версия: [^"\\n]*\\\\n"\\)', lambda _: 'append("Версия: 2.1.9\\\\n")', ms, count=1)
 if label_count == 0:
-    print("Warning: diagnostic version label not found; build version remains authoritative")
+    raise SystemExit("Diagnostic version label anchor mismatch; refusing mislabeled APK")
 main.write_text(ms, encoding="utf-8")
 print("Applied 2.1.9 per-endpoint Bybit diagnostics and version label")
