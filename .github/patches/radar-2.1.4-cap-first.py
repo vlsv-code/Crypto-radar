@@ -29,7 +29,7 @@ const replacement = """            val cg = CoinGeckoApi(context)
                 capUniverse.sortedByDescending { abs(it.first.priceChangePct) }.take(15))
                 .distinctBy { it.first.symbol }.take(45)
             val capCandidates = selected
-            if (capCandidates.isEmpty()) throw IllegalStateException("Не найдено активных USDT perpetual с подтверждённой капитализацией $30 млн–$1 млрд и оборотом от $1 млн")
+            if (capCandidates.isEmpty()) throw IllegalStateException("Не найдено активных USDT perpetual с подтверждённой капитализацией \\$30 млн–\\$1 млрд и оборотом от \\$1 млн")
 """
 if (!s.includes(old)) throw new Error("Scanner selection block not found");
 s = s.replace(old, replacement);
