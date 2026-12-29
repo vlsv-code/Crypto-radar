@@ -97,17 +97,17 @@ jobs:
       - name: Apply cap-first candidate selection
         run: python3 .github/patches/radar-2.1.4-cap-first.py
       - name: Stabilize CoinGecko and WorkManager scans
-        run: python3 .github/patches/radar-2.1.5-stability.py
-      - name: Create separate 2.1.5 app package
+        run: python3 .github/patches/radar-2.1.6-stability.py
+      - name: Add official Bybit DNS fallback\n        run: python3 .github/patches/radar-2.1.6-bybit-host-fallback.py\n      - name: Create separate 2.1.6 app package
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           p = Path("CryptoRadarAndroid/app/build.gradle.kts")
           s = p.read_text()
-          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v215"', s, count=1)
-          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 31', s, count=1)
-          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.1.5"', s, count=1)
+          s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v216"', s, count=1)
+          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 32', s, count=1)
+          s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.1.6"', s, count=1)
           if (a, b, c) != (1, 1, 1):
               raise SystemExit(f"Gradle fields not found: {(a,b,c)}")
           p.write_text(s)
@@ -122,7 +122,7 @@ jobs:
       - name: Upload extracted source for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: crypto-radar-source-inspection-2.1.5
+          name: crypto-radar-source-inspection-2.1.6
           path: CryptoRadarAndroid/
           if-no-files-found: error
           retention-days: 30
@@ -131,7 +131,7 @@ jobs:
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: crypto-radar-2.1.5-new-package-apk
+          name: crypto-radar-2.1.6-new-package-apk
           path: CryptoRadarAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
