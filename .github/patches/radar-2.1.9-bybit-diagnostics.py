@@ -73,6 +73,6 @@ for i, line in enumerate(lines):
         break
 if label_count == 0:
     raise SystemExit("Diagnostic version label anchor mismatch; refusing mislabeled APK")
-ms = "\\n".join(lines) + ("\\n" if ms.endswith("\\n") else "")
+ms = "\n".join(lines) + ("\n" if ms.endswith("\n") else "")
 main.write_text(ms, encoding="utf-8")
 print("Applied 2.1.9 per-endpoint Bybit diagnostics and version label")
