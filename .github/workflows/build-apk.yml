@@ -98,7 +98,9 @@ jobs:
         run: python3 .github/patches/radar-2.1.4-cap-first.py
       - name: Stabilize CoinGecko and WorkManager scans
         run: python3 .github/patches/radar-2.1.6-stability.py
-      - name: Add official Bybit DNS fallback\n        run: python3 .github/patches/radar-2.1.6-bybit-host-fallback.py\n      - name: Create separate 2.1.6 app package
+      - name: Add official Bybit DNS fallback
+        run: python3 .github/patches/radar-2.1.6-bybit-host-fallback.py
+      - name: Create separate 2.1.6 app package
         run: |
           python3 - <<'PY'
           from pathlib import Path
