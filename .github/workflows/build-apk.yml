@@ -110,7 +110,7 @@ jobs:
           p = Path("CryptoRadarAndroid/app/build.gradle.kts")
           s = p.read_text()
           s, a = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.cryptoradar.app.v218"', s, count=1)
-          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 33', s, count=1)
+          s, b = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 34', s, count=1)
           s, c = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.1.8"', s, count=1)
           if (a, b, c) != (1, 1, 1):
               raise SystemExit(f"Gradle fields not found: {(a,b,c)}")
