@@ -26,7 +26,7 @@ replacement = r'''    // Official Bybit endpoints. Record every attempt for usef
                 val elapsedMs = (System.nanoTime() - startedNs) / 1_000_000L
                 if (code !in 200..299) {
                     val error = conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(180).orEmpty()
-                    val item = "$host: HTTP $code (\${elapsedMs}ms)" + if (error.isBlank()) "" else " $error"
+                    val item = "$host: HTTP $code (${elapsedMs}ms)" + if (error.isBlank()) "" else " $error"
                     attempts.add(item)
                     android.util.Log.w("CryptoRadarNetwork", "Bybit endpoint attempt: $item")
                     if (code == 403 || code == 429 || code in 500..599) continue
@@ -37,13 +37,13 @@ replacement = r'''    // Official Bybit endpoints. Record every attempt for usef
                 if (json.optInt("retCode", -1) != 0) {
                     throw IllegalStateException("Bybit (" + host + ") retCode=" + json.optInt("retCode") + ": " + json.optString("retMsg"))
                 }
-                attempts.add("$host: OK (\${elapsedMs}ms)")
+                attempts.add("$host: OK (${elapsedMs}ms)")
                 android.util.Log.i("CryptoRadarNetwork", "Bybit endpoint selected: $host; attempts=" + attempts.joinToString(" | "))
                 return json.getJSONObject("result")
             } catch (e: IOException) {
                 lastNetworkError = e
                 val elapsedMs = (System.nanoTime() - startedNs) / 1_000_000L
-                val item = "$host: \${e.javaClass.simpleName}: \${e.message ?: "network error"} (\${elapsedMs}ms)"
+                val item = "$host: ${e.javaClass.simpleName}: ${e.message ?: "network error"} (${elapsedMs}ms)"
                 attempts.add(item)
                 android.util.Log.w("CryptoRadarNetwork", "Bybit endpoint attempt: $item", e)
             } finally {
@@ -55,7 +55,7 @@ replacement = r'''    // Official Bybit endpoints. Record every attempt for usef
     }
 
 '''
-s, n = re.subn(r'    // Bybit documents api\\.bybit\\.eu.*?(?=    fun tickers\\(\\): List<Ticker>)',
+s, n = re.subn(r'    // Bybit documents api\.bybit\.eu.*?(?=    fun tickers\(\): List<Ticker>)',
                lambda _: replacement, s, count=1, flags=re.S)
 if n != 1:
     raise SystemExit("Bybit transport block anchor mismatch; no source changed")
