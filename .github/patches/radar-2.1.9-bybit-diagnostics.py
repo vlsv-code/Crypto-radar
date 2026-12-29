@@ -63,9 +63,16 @@ p.write_text(s, encoding="utf-8")
 
 main = root / "MainActivity.kt"
 ms = main.read_text(encoding="utf-8")
-# Diagnostic version labels have varied escaping across prior build patches.
-ms, label_count = re.subn(r'append\("Версия: [^"\\n]*\\\\n"\\)', lambda _: 'append("Версия: 2.1.9\\\\n")', ms, count=1)
+# Replace the diagnostic label line without depending on Kotlin escape depth.
+lines = ms.splitlines()
+label_count = 0
+for i, line in enumerate(lines):
+    if 'append("Версия:' in line:
+        lines[i] = re.sub(r'append\("Версия:.*?"\)', 'append("Версия: 2.1.9\\\\n")', line, count=1)
+        label_count += 1
+        break
 if label_count == 0:
     raise SystemExit("Diagnostic version label anchor mismatch; refusing mislabeled APK")
+ms = "\\n".join(lines) + ("\\n" if ms.endswith("\\n") else "")
 main.write_text(ms, encoding="utf-8")
 print("Applied 2.1.9 per-endpoint Bybit diagnostics and version label")
